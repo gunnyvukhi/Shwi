@@ -59,7 +59,7 @@
 }
 
 .quote-text {
-  font-family: 'Barlow Condensed', sans-serif;
+  font-family: var(--font-display);
   font-weight: 700;
   letter-spacing: 0.15em;
   font-size: 0.8rem;

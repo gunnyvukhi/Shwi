@@ -5,6 +5,8 @@ export const PATHS = {
   RESET_PASSWORD: '/reset-password',
   REGISTER: '/register',
   DASHBOARD: '/dashboard',
+  WORKOUTS: '/workouts',
+  WORKOUT_SESSION: '/workout-session',
   PROFILE: '/profile',
   NOT_FOUND: '*',
 } as const;

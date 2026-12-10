@@ -21,7 +21,7 @@ const Checkbox: React.FC<Props> = ({ checked, onChange, label = 'Check box', id 
       >
         {checked && (
           <svg width="11" height="9" viewBox="0 0 11 9" fill="none" aria-hidden>
-            <path d="M1 4L4 7L10 1" stroke="#fff" strokeWidth={2} strokeLinecap='round' strokeLinejoin='round'></path>        
+            <path d="M1 4L4 7L10 1" stroke="#082f49" strokeWidth={2.2} strokeLinecap='round' strokeLinejoin='round'></path>        
         </svg>
         )}
       </button>

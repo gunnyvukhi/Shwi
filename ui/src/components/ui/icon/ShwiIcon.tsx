@@ -15,7 +15,7 @@ type ShwiIconProps = React.PropsWithChildren<{
 export default function ShwiIcon({ size = 22, mobile = false, style, onClick, clickable = true }: ShwiIconProps) {
   const navigate = useNavigate();
 
-  const handleClick = (e: React.MouseEvent) => {
+  const handleClick = (e: React.SyntheticEvent) => {
     e.stopPropagation();
     if (onClick) {
       onClick();
@@ -26,22 +26,24 @@ export default function ShwiIcon({ size = 22, mobile = false, style, onClick, cl
 
   return (
     <div
-      className={mobile ? "mobile-logo-container" : "logo-container"}
+      className={mobile ? 'shwi-mobile-logo-container' : 'shwi-logo-container'}
       style={{ cursor: clickable ? 'pointer' : 'default', ...style }}
       onClick={handleClick}
       title="Go to Home"
       role="button"
       tabIndex={0}
+      aria-label="Shwi Home"
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
-          handleClick(e as any);
+          e.preventDefault();
+          handleClick(e);
         }
       }}
     >
-      <div className={mobile ? "mobile-logo-icon" : "logo-icon"} style={{ backgroundColor: 'var(--primary, #38bdf8)' }}>
-        <FaDumbbell size={size} color="#fff" strokeWidth={2.5} />
+      <div className={mobile ? 'shwi-mobile-logo-icon' : 'shwi-logo-icon'}>
+        <FaDumbbell size={size} aria-hidden="true" />
       </div>
-      <span className={mobile ? "mobile-logo-text" : "logo-text"}>Shwi</span>
+      <span className={mobile ? 'shwi-mobile-logo-text' : 'shwi-logo-text'}>Shwi</span>
     </div>
   );
 }

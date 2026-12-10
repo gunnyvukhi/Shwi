@@ -25,7 +25,8 @@ if current_dir not in sys.path:
 from app import create_app
 from models import (
     db, User, UserInfo, BodyConditionLog,
-    WorkoutPlan, WorkoutLog, StepLog, SleepLog, MealLog
+    Exercise, WorkoutPlan, WorkoutPlanDetail, WorkoutPlanDetailEx,
+    WorkoutLog, WorkoutLogDetail, StepLog, SleepLog, MealLog
 )
 
 # Danh sách tất cả các models quản lý
@@ -33,8 +34,12 @@ TABLE_MODELS = {
     'users': User,
     'user_info': UserInfo,
     'body_condition_logs': BodyConditionLog,
+    'exercises': Exercise,
     'workout_plans': WorkoutPlan,
+    'workout_plan_details': WorkoutPlanDetail,
+    'workout_plan_detail_ex': WorkoutPlanDetailEx,
     'workout_logs': WorkoutLog,
+    'workout_log_details': WorkoutLogDetail,
     'step_logs': StepLog,
     'sleep_logs': SleepLog,
     'meal_logs': MealLog
@@ -259,10 +264,10 @@ def show_user_detail(user_identifier):
 
     # Workout Logs
     print("\n  ► 5 Buổi Tập Gần Nhất (Workout Logs):")
-    workouts = user.workout_logs.order_by(WorkoutLog.date.desc()).limit(5).all()
+    workouts = user.workout_logs.order_by(WorkoutLog.workout_date.desc(), WorkoutLog.id.desc()).limit(5).all()
     if workouts:
-        print_table(["ID", "Ngày", "Tên Bài Tập", "Loại", "Thời Lượng (phút)", "Calo"],
-                    [[w.id, w.date, w.workout_name, w.workout_type, w.duration_minutes, w.calories_burned] for w in workouts])
+        print_table(["ID", "Ngày", "Plan Detail ID", "Tên Buổi Tập", "Thời Lượng (phút)", "Số Bài Tập"],
+                    [[w.id, w.workout_date, w.plan_detail_id, w.workout_name, w.duration_minutes, len(w.details)] for w in workouts])
     else:
         print("    (Không có dữ liệu buổi tập)")
 

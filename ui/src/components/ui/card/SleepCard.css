@@ -1,42 +1,36 @@
 /* ==========================================================================
    Sleep Card Component (.sleep-card)
-   Aesthetic Health Tracking Card for Sleep Metrics & Stages
    ========================================================================== */
 
 .sleep-card {
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    border-radius: 1.25rem;
+    border-radius: var(--radius-xl, 1.25rem);
     border: 1px solid var(--border-color);
     background-color: var(--bg-card);
-    padding: 1.25rem 1.5rem;
+    box-shadow: var(--card-shadow);
+    padding: var(--space-5, 1.25rem);
     -webkit-backdrop-filter: blur(4px);
     backdrop-filter: blur(4px);
-    transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+    transition: background-color var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-base), transform var(--transition-base);
     flex: 1;
-    min-height: 160px;
+    min-height: 164px;
     position: relative;
     overflow: hidden;
 }
 
 @media (min-width: 640px) {
     .sleep-card {
-        padding: 1.5rem;
+        padding: var(--space-5, 1.25rem) var(--space-6, 1.5rem);
     }
 }
 
 .sleep-card:hover {
     background-color: var(--bg-card-solid);
-    border-color: rgba(99, 102, 241, 0.35);
-    box-shadow: 0 0 0 1px rgba(99, 102, 241, 0.1), 0 8px 32px -4px rgba(99, 102, 241, 0.12);
-    transform: translateY(-3px);
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .sleep-card:hover {
-        transform: none;
-    }
+    border-color: var(--accent-indigo-border);
+    box-shadow: var(--card-shadow), 0 0 0 1px var(--accent-indigo-bg), 0 8px 28px -6px var(--accent-indigo-bg);
+    transform: translateY(-2px);
 }
 
 /* Header */
@@ -44,16 +38,17 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 0.5rem;
+    margin-bottom: var(--space-2, 0.5rem);
+    gap: var(--space-2, 0.5rem);
 }
 
 .sleep-header-main {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
+    gap: var(--space-3, 0.75rem);
 }
 
-/* Glowing Icon Badge */
+/* Icon Badge */
 .sleep-icon-badge {
     display: flex;
     width: 2.5rem;
@@ -61,12 +56,11 @@
     flex-shrink: 0;
     align-items: center;
     justify-content: center;
-    border-radius: 0.75rem;
-    background: radial-gradient(circle, rgba(99, 102, 241, 0.25) 0%, rgba(99, 102, 241, 0.08) 100%);
-    border: 1px solid rgba(99, 102, 241, 0.25);
-    color: #818cf8;
+    border-radius: var(--radius-md, 0.75rem);
+    background: var(--accent-indigo-bg);
+    border: 1px solid var(--accent-indigo-border);
+    color: var(--accent-indigo);
     position: relative;
-    box-shadow: 0 0 12px rgba(99, 102, 241, 0.2);
 }
 
 .sleep-icon-moon {
@@ -74,15 +68,8 @@
 }
 
 @keyframes sleepGlow {
-    0% {
-        transform: rotate(-4deg) scale(1);
-        filter: drop-shadow(0 0 2px rgba(129, 140, 248, 0.4));
-    }
-
-    100% {
-        transform: rotate(4deg) scale(1.08);
-        filter: drop-shadow(0 0 8px rgba(129, 140, 248, 0.8));
-    }
+    0% { transform: rotate(-4deg) scale(1); }
+    100% { transform: rotate(4deg) scale(1.06); }
 }
 
 .sleep-title-wrap {
@@ -93,7 +80,7 @@
 .sleep-title {
     font-weight: 600;
     color: var(--text-main);
-    font-size: 0.875rem;
+    font-size: 0.9rem;
     letter-spacing: -0.01em;
 }
 
@@ -108,38 +95,37 @@
     display: inline-flex;
     align-items: center;
     gap: 0.3rem;
-    padding: 0.2rem 0.6rem;
-    border-radius: 0.5rem;
-    font-size: 0.6875rem;
+    padding: 0.25rem 0.65rem;
+    border-radius: var(--radius-sm, 0.5rem);
+    font-size: 0.75rem;
     font-weight: 600;
     letter-spacing: 0.02em;
     border: 1px solid transparent;
-    transition: all 0.25s ease;
+    transition: all var(--transition-base);
 }
 
 .sleep-quality-optimal {
-    background-color: rgba(99, 102, 241, 0.15);
-    color: #818cf8;
-    border-color: rgba(99, 102, 241, 0.3);
-    box-shadow: 0 0 8px rgba(99, 102, 241, 0.2);
+    background-color: var(--accent-indigo-bg);
+    color: var(--accent-indigo);
+    border-color: var(--accent-indigo-border);
 }
 
 .sleep-quality-good {
-    background-color: rgba(16, 185, 129, 0.12);
-    color: #34d399;
-    border-color: rgba(16, 185, 129, 0.25);
+    background-color: var(--accent-emerald-bg);
+    color: var(--accent-emerald);
+    border-color: var(--accent-emerald-border);
 }
 
 .sleep-quality-fair {
-    background-color: rgba(251, 191, 36, 0.12);
-    color: #fbbf24;
-    border-color: rgba(251, 191, 36, 0.25);
+    background-color: var(--accent-amber-bg);
+    color: var(--accent-amber);
+    border-color: var(--accent-amber-border);
 }
 
 .sleep-quality-poor {
-    background-color: rgba(244, 63, 94, 0.12);
-    color: #f43f5e;
-    border-color: rgba(244, 63, 94, 0.25);
+    background-color: var(--accent-rose-bg);
+    color: var(--accent-rose);
+    border-color: var(--accent-rose-border);
 }
 
 /* Main Metric Row */
@@ -148,6 +134,7 @@
     align-items: baseline;
     justify-content: space-between;
     margin: 0.25rem 0 0.5rem 0;
+    gap: var(--space-2, 0.5rem);
 }
 
 .sleep-value-group {
@@ -162,12 +149,12 @@
     letter-spacing: -0.03em;
     color: var(--text-main);
     line-height: 1;
-    font-family: 'Barlow Condensed', sans-serif;
+    font-family: var(--font-display);
 }
 
 @media (min-width: 640px) {
     .sleep-duration-number {
-        font-size: 2.75rem;
+        font-size: 2.65rem;
     }
 }
 
@@ -181,7 +168,7 @@
 }
 
 .sleep-efficiency-val {
-    color: #818cf8;
+    color: var(--accent-indigo);
     font-weight: 700;
 }
 
@@ -203,12 +190,12 @@
 .sleep-segment {
     height: 100%;
     border-radius: 3px;
-    transition: opacity 0.2s ease, filter 0.2s ease;
+    transition: opacity var(--transition-fast), filter var(--transition-fast);
     cursor: default;
 }
 
 .sleep-segment:hover {
-    filter: brightness(1.2);
+    filter: brightness(1.15);
 }
 
 .sleep-seg-deep {
@@ -220,11 +207,11 @@
 }
 
 .sleep-seg-light {
-    background-color: #c7d2fe;
+    background-color: #93c5fd;
 }
 
 .sleep-seg-awake {
-    background-color: #fcd34d;
+    background-color: #f59e0b;
 }
 
 /* Footer Breakdown Row */
@@ -234,7 +221,8 @@
     justify-content: space-between;
     padding-top: 0.625rem;
     border-top: 1px solid var(--border-color);
-    gap: 1.25rem;
+    gap: var(--space-4, 1rem);
+    flex-wrap: wrap;
 }
 
 .sleep-footer-notes {
@@ -242,7 +230,7 @@
     align-items: center;
     justify-content: flex-start;
     gap: 0.6rem;
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     color: var(--text-muted);
 }
 
@@ -254,7 +242,7 @@
 
 .sleep-note-icon {
     color: var(--text-muted);
-    opacity: 0.75;
+    opacity: 0.85;
 }
 
 .sleep-note-label {
@@ -269,15 +257,14 @@
 
 .sleep-note-separator {
     color: var(--border-color);
-    opacity: 0.8;
-    font-size: 0.625rem;
+    font-size: 0.7rem;
 }
 
 .sleep-stage-pill {
     display: flex;
     align-items: center;
     gap: 0.35rem;
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     color: var(--text-muted);
 }
 
@@ -296,20 +283,16 @@
 
 .dot-deep {
     background-color: #4f46e5;
-    box-shadow: 0 0 4px #4f46e5;
 }
 
 .dot-rem {
     background-color: #818cf8;
-    box-shadow: 0 0 4px #818cf8;
 }
 
 .dot-light {
-    background-color: #c7d2fe;
-    box-shadow: 0 0 4px #c7d2fe;
+    background-color: #93c5fd;
 }
 
 .dot-awake {
-    background-color: #fcd34d;
-    box-shadow: 0 0 4px #fcd34d;
+    background-color: #f59e0b;
 }

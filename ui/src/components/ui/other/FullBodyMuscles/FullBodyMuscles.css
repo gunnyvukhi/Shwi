@@ -1,0 +1,365 @@
+#interactive_dia {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    margin: 16px auto;
+    margin-bottom: 0px;
+    width: 100%;
+    position: relative;
+}
+
+.human-body {
+    display: inline-block;
+    position: relative;
+    height: 432px;
+    width: 100%;
+    vertical-align: middle;
+}
+
+#interactive_dia #front {
+    margin-left: 18px;
+}
+
+#interactive_dia #back {
+    margin-left: 28.8px;
+}
+
+.human-body svg {
+    position: absolute;
+    left: 50%;
+    pointer-events: none; /* Vùng trong suốt của SVG không chặn chuột, cho phép click xuyên qua các bộ phận bên dưới */
+}
+
+/* Base SVG path & polygon styling */
+.human-body svg path,
+.human-body svg polygon,
+.human-body svg line {
+    fill: #475569;
+    stroke: #64748b;
+    stroke-width: 0.6px;
+    cursor: pointer;
+    pointer-events: auto; /* Chỉ phần nét vẽ cơ bắp thực sự mới bắt chuột */
+    transition: fill 0.25s ease, stroke 0.25s ease, filter 0.25s ease;
+}
+
+/* Hover nhẹ nhàng trên nét vẽ cơ bắp, không scale cả SVG để tránh vỡ bố cục và che lấp bộ phận khác */
+.human-body svg path:hover,
+.human-body svg polygon:hover {
+    filter: brightness(1.22) drop-shadow(0 0 6px rgba(56, 189, 248, 0.6));
+}
+
+/* Heatmap Status: Cần tăng cường / Cơ yếu (Weak / Lagging) - Tinh chỉnh màu dịu mắt */
+.human-body svg.status-weak path,
+.human-body svg.status-weak polygon {
+    fill: rgba(244, 63, 94, 0.4) !important;
+    stroke: #fb7185 !important;
+    stroke-width: 0.9px;
+    filter: drop-shadow(0 0 5px rgba(244, 63, 94, 0.35));
+}
+
+/* Heatmap Status: Đang tập (1-7 sets) */
+.human-body svg.status-active path,
+.human-body svg.status-active polygon {
+    fill: rgba(56, 189, 248, 0.35) !important;
+    stroke: #7dd3fc !important;
+    stroke-width: 0.8px;
+    filter: drop-shadow(0 0 5px rgba(56, 189, 248, 0.3));
+}
+
+/* Heatmap Status: Tối ưu / Nhóm cơ tốt - Màu xanh lá */
+.human-body svg.status-optimal path,
+.human-body svg.status-optimal polygon {
+    fill: rgba(16, 185, 129, 0.4) !important;
+    stroke: #34d399 !important;
+    stroke-width: 0.9px;
+    filter: drop-shadow(0 0 5px rgba(16, 185, 129, 0.35));
+}
+
+.theme-light .human-body svg.status-optimal path,
+.theme-light .human-body svg.status-optimal polygon {
+    fill: rgba(16, 185, 129, 0.25) !important;
+    stroke: #059669 !important;
+}
+
+/* Heatmap Status: Bình thường */
+.human-body svg.status-normal path,
+.human-body svg.status-normal polygon {
+    fill: #334155;
+    stroke: #475569;
+}
+
+.theme-light .human-body svg.status-normal path,
+.theme-light .human-body svg.status-normal polygon {
+    fill: #cbd5e1;
+    stroke: #94a3b8;
+}
+
+/* Selected state: Viền xanh nổi bật khi click chọn */
+.human-body svg.is-selected {
+    z-index: 100;
+}
+
+.human-body svg.is-selected path,
+.human-body svg.is-selected polygon {
+    stroke: #38bdf8 !important;
+    stroke-width: 1.8px !important;
+    filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.75)) !important;
+}
+
+/* Vị trí các nhóm cơ mặt trước */
+.human-body svg.head {
+    margin-left: -28.5px;
+    top: -6px;
+    width: 48.2px;
+}
+
+.human-body svg.traps {
+    margin-left: -54.2px;
+    top: 51px;
+    width: 105.93px;
+}
+
+.human-body svg.chest {
+    margin-left: -50.5px;
+    top: 86px;
+    width: 95.02px;
+    z-index: 1000;
+}
+
+.human-body svg.shoulder {
+    margin-left: -69.5px;
+    top: 76.5px;
+    width: 130.8px;
+}
+
+.human-body svg.abs {
+    margin-left: -46.5px;
+    top: 115px;
+    width: 86.53px;
+    z-index: 900;
+}
+
+.human-body svg.bicep {
+    margin-left: -71.5px;
+    top: 105px;
+    width: 137.67px;
+}
+
+.human-body svg.forearm {
+    margin-left: -87.5px;
+    top: 157px;
+    width: 171.04px;
+}
+
+.human-body svg.thigh {
+    margin-left: -53.5px;
+    top: 203px;
+    width: 102.63px;
+}
+
+.human-body svg.calf {
+    margin-left: -48.5px;
+    top: 338px;
+    width: 93.91px;
+}
+
+/* Vị trí các nhóm cơ mặt sau */
+.human-body svg.head1 {
+    margin-left: -27.5px;
+    top: -6px;
+    width: 42.16px;
+}
+
+.human-body svg.traps1 {
+    margin-left: -40.2px;
+    top: 49px;
+    width: 66.65px;
+}
+
+.human-body svg.upper {
+    margin-left: -39.5px;
+    top: 65px;
+    width: 65.05px;
+    z-index: 1000;
+}
+
+.human-body svg.shoulder1 {
+    margin-left: -75.5px;
+    top: 71.5px;
+    width: 137.71px;
+}
+
+.human-body svg.lower {
+    margin-left: -49.5px;
+    top: 153px;
+    width: 83.07px;
+    z-index: 900;
+}
+
+.human-body svg.lats {
+    margin-left: -53.5px;
+    top: 75px;
+    width: 91.57px;
+    z-index: 950;
+}
+
+.human-body svg.tricep {
+    margin-left: -81.5px;
+    top: 100px;
+    width: 149.35px;
+}
+
+.human-body svg.forearm1 {
+    margin-left: -112.5px;
+    top: 157px;
+    width: 212.35px;
+}
+
+.human-body svg.hams {
+    margin-left: -56.5px;
+    top: 240px;
+    width: 95.91px;
+}
+
+.human-body svg.glutes {
+    margin-left: -48.5px;
+    top: 200px;
+    width: 81.07px;
+}
+
+.human-body svg.calf1 {
+    margin-left: -59.5px;
+    top: 326px;
+    width: 103.43px;
+}
+
+/* Nút chuyển chế độ Trước / Sau */
+#interactive_dia .muscle-toggle-container {
+    display: inline-flex;
+    background-color: var(--bg-card-solid, #18181b);
+    border: 1px solid var(--border-color, #27272a);
+    border-radius: 10px;
+    padding: 3px;
+    margin-top: 16px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15);
+}
+
+#interactive_dia .change-btn {
+    padding: 6px 20px;
+    background: transparent;
+    color: var(--text-muted, #94a3b8);
+    border: none;
+    border-radius: 7px;
+    cursor: pointer;
+    font-size: 0.875rem;
+    font-weight: 600;
+    transition: all 0.2s ease;
+}
+
+#interactive_dia .change-btn:hover {
+    color: var(--text-main);
+    background-color: var(--bg-elevated, var(--bg-main));
+}
+
+#interactive_dia .change-btn.active {
+    background-color: var(--primary);
+    color: var(--on-primary, #082f49);
+    font-weight: 700;
+    box-shadow: 0 2px 8px var(--accent-glow);
+}
+
+/* Phần hiển thị tên nhóm cơ */
+#interactive_dia .SelectedMuscleName {
+    margin: 16px auto 10px auto;
+    font-family: var(--font-display);
+    font-size: 1.35rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    text-align: center;
+    color: var(--text-main, #ffffff);
+    display: block;
+    width: 100%;
+}
+
+/* Khối căn giữa 3 thông số Cường độ, Sức mạnh, Kích thước */
+#interactive_dia .muscle-status-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    margin: 0 auto;
+    gap: 4px;
+}
+
+#interactive_dia .SelectedMuscleStatus {
+    position: relative;
+    height: 34px;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    color: var(--text-muted, #94a3b8);
+    font-size: 0.875rem;
+    font-weight: 500;
+}
+
+#interactive_dia .SelectedMuscleStatus .status-label {
+    width: 85px;
+    text-align: right;
+    white-space: nowrap;
+    color: var(--text-muted, #94a3b8);
+}
+
+/* Container bao bọc mô hình và 2 nút điều hướng trái / phải */
+#interactive_dia .body-model-container {
+    position: relative;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Nút icon < và > ở 2 bên mô hình (bên trong ô) */
+#interactive_dia .muscle-nav-btn {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: var(--bg-card-solid, #1e293b);
+    border: 1px solid var(--border-color, rgba(255, 255, 255, 0.12));
+    color: var(--text-muted, #94a3b8);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    z-index: 500;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+    padding: 0;
+}
+
+#interactive_dia .muscle-nav-btn:hover {
+    background: var(--primary);
+    color: var(--on-primary, #082f49);
+    border-color: var(--primary);
+    transform: translateY(-50%) scale(1.08);
+    box-shadow: 0 0 14px var(--accent-glow);
+}
+
+#interactive_dia .muscle-nav-btn:active {
+    transform: translateY(-50%) scale(0.92);
+}
+
+#interactive_dia .muscle-nav-prev {
+    left: 8px;
+}
+
+#interactive_dia .muscle-nav-next {
+    right: 8px;
+}

@@ -6,42 +6,31 @@
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    border-radius: 1.25rem;
+    border-radius: var(--radius-xl, 1.25rem);
     border: 1px solid var(--border-color);
     background-color: var(--bg-card);
-    padding: 1.25rem 1.5rem;
+    box-shadow: var(--card-shadow);
+    padding: var(--space-5, 1.25rem);
     -webkit-backdrop-filter: blur(4px);
     backdrop-filter: blur(4px);
-    transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+    transition: background-color var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-base), transform var(--transition-base);
     flex: 1;
-    min-height: 180px;
+    min-height: 176px;
     position: relative;
     overflow: hidden;
 }
 
 @media (min-width: 640px) {
     .heart-rate-card {
-        padding: 1.5rem;
+        padding: var(--space-5, 1.25rem) var(--space-6, 1.5rem);
     }
 }
 
 .heart-rate-card:hover {
     background-color: var(--bg-card-solid);
-    border-color: rgba(244, 63, 94, 0.35);
-    box-shadow: 0 0 0 1px rgba(244, 63, 94, 0.1), 0 8px 32px -4px rgba(244, 63, 94, 0.1);
-    transform: translateY(-3px);
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .heart-rate-card:hover {
-        transform: none;
-    }
-    .ecg-line {
-        animation: none;
-    }
-    .sleep-icon-moon {
-        animation: none;
-    }
+    border-color: var(--accent-rose-border);
+    box-shadow: var(--card-shadow), 0 0 0 1px var(--accent-rose-bg), 0 8px 28px -6px var(--accent-rose-bg);
+    transform: translateY(-2px);
 }
 
 /* Header */
@@ -49,13 +38,14 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 0.75rem;
+    margin-bottom: var(--space-3, 0.75rem);
+    gap: var(--space-2, 0.5rem);
 }
 
 .heart-rate-header-main {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
+    gap: var(--space-3, 0.75rem);
 }
 
 /* Beating Icon Badge */
@@ -66,12 +56,11 @@
     flex-shrink: 0;
     align-items: center;
     justify-content: center;
-    border-radius: 0.75rem;
-    background: radial-gradient(circle, rgba(244, 63, 94, 0.2) 0%, rgba(244, 63, 94, 0.08) 100%);
-    border: 1px solid rgba(244, 63, 94, 0.2);
-    color: #f43f5e;
+    border-radius: var(--radius-md, 0.75rem);
+    background: var(--accent-rose-bg);
+    border: 1px solid var(--accent-rose-border);
+    color: var(--accent-rose);
     position: relative;
-    box-shadow: 0 0 12px rgba(244, 63, 94, 0.15);
 }
 
 .heart-icon-beating {
@@ -80,24 +69,12 @@
 }
 
 @keyframes hrPulse {
-    0% {
-        transform: scale(1);
-    }
-    14% {
-        transform: scale(1.22);
-    }
-    28% {
-        transform: scale(1);
-    }
-    42% {
-        transform: scale(1.15);
-    }
-    70% {
-        transform: scale(1);
-    }
-    100% {
-        transform: scale(1);
-    }
+    0% { transform: scale(1); }
+    14% { transform: scale(1.18); }
+    28% { transform: scale(1); }
+    42% { transform: scale(1.12); }
+    70% { transform: scale(1); }
+    100% { transform: scale(1); }
 }
 
 .heart-rate-title-wrap {
@@ -108,7 +85,7 @@
 .heart-rate-title {
     font-weight: 600;
     color: var(--text-main);
-    font-size: 0.875rem;
+    font-size: 0.9rem;
     letter-spacing: -0.01em;
 }
 
@@ -119,7 +96,7 @@
 }
 
 .heart-rate-subtitle {
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     color: var(--text-muted);
     margin: 0;
     font-weight: 500;
@@ -131,10 +108,10 @@
     align-items: center;
     gap: 0.375rem;
     padding: 0.25rem 0.625rem;
-    border-radius: 9999px;
-    background-color: rgba(16, 185, 129, 0.1);
-    border: 1px solid rgba(16, 185, 129, 0.25);
-    color: #10b981;
+    border-radius: var(--radius-pill, 9999px);
+    background-color: var(--accent-emerald-bg);
+    border: 1px solid var(--accent-emerald-border);
+    color: var(--accent-emerald);
     font-size: 0.6875rem;
     font-weight: 700;
     letter-spacing: 0.05em;
@@ -152,7 +129,7 @@
     position: absolute;
     inset: 0;
     border-radius: 50%;
-    background-color: #10b981;
+    background-color: var(--accent-emerald);
     opacity: 0.75;
     animation: livePing 1.5s cubic-bezier(0, 0, 0.2, 1) infinite;
 }
@@ -162,8 +139,7 @@
     width: 6px;
     height: 6px;
     border-radius: 50%;
-    background-color: #10b981;
-    box-shadow: 0 0 6px #10b981;
+    background-color: var(--accent-emerald);
 }
 
 @keyframes livePing {
@@ -179,6 +155,7 @@
     align-items: baseline;
     justify-content: space-between;
     margin: 0.25rem 0 0.5rem 0;
+    gap: var(--space-2, 0.5rem);
 }
 
 .heart-rate-value-group {
@@ -193,12 +170,12 @@
     letter-spacing: -0.03em;
     color: var(--text-main);
     line-height: 1;
-    font-family: 'Barlow Condensed', sans-serif;
+    font-family: var(--font-display);
 }
 
 @media (min-width: 640px) {
     .heart-rate-bpm-number {
-        font-size: 2.75rem;
+        font-size: 2.65rem;
     }
 }
 
@@ -215,61 +192,60 @@
     display: inline-flex;
     align-items: center;
     gap: 0.3rem;
-    padding: 0.2rem 0.6rem;
-    border-radius: 0.5rem;
-    font-size: 0.6875rem;
+    padding: 0.25rem 0.65rem;
+    border-radius: var(--radius-sm, 0.5rem);
+    font-size: 0.75rem;
     font-weight: 600;
     letter-spacing: 0.02em;
     border: 1px solid transparent;
-    transition: all 0.25s ease;
+    transition: all var(--transition-base);
 }
 
 .zone-none {
-    background-color: var(--bg-main);
+    background-color: var(--bg-elevated, var(--bg-main));
     color: var(--text-muted);
     border-color: var(--border-color);
 }
 
 .zone-resting {
-    background-color: rgba(56, 189, 248, 0.12);
-    color: #38bdf8;
-    border-color: rgba(56, 189, 248, 0.25);
+    background-color: var(--primary-tint);
+    color: var(--primary);
+    border-color: var(--primary-border);
 }
 
 .zone-normal {
-    background-color: rgba(16, 185, 129, 0.12);
-    color: #34d399;
-    border-color: rgba(16, 185, 129, 0.25);
+    background-color: var(--accent-emerald-bg);
+    color: var(--accent-emerald);
+    border-color: var(--accent-emerald-border);
 }
 
 .zone-fatburn {
-    background-color: rgba(251, 191, 36, 0.12);
-    color: #fbbf24;
-    border-color: rgba(251, 191, 36, 0.25);
+    background-color: var(--accent-amber-bg);
+    color: var(--accent-amber);
+    border-color: var(--accent-amber-border);
 }
 
 .zone-cardio {
-    background-color: rgba(249, 115, 22, 0.12);
-    color: #fb923c;
-    border-color: rgba(249, 115, 22, 0.25);
+    background-color: var(--accent-orange-bg);
+    color: var(--accent-orange);
+    border-color: var(--accent-orange-border);
 }
 
 .zone-peak {
-    background-color: rgba(244, 63, 94, 0.15);
-    color: #f43f5e;
-    border-color: rgba(244, 63, 94, 0.3);
-    box-shadow: 0 0 8px rgba(244, 63, 94, 0.2);
+    background-color: var(--accent-rose-bg);
+    color: var(--accent-rose);
+    border-color: var(--accent-rose-border);
 }
 
 /* ECG / Pulse Wave Area */
 .heart-rate-wave-box {
     position: relative;
     width: 100%;
-    height: 56px;
+    height: 54px;
     margin: 0.25rem 0 0.75rem 0;
     overflow: hidden;
-    border-radius: 0.5rem;
-    background: radial-gradient(ellipse at 50% 100%, rgba(244, 63, 94, 0.06) 0%, transparent 70%);
+    border-radius: var(--radius-sm, 0.5rem);
+    background: radial-gradient(ellipse at 50% 100%, var(--accent-rose-bg) 0%, transparent 72%);
 }
 
 .heart-rate-wave-svg {
@@ -280,7 +256,7 @@
 
 .ecg-line-bg {
     fill: none;
-    stroke: rgba(244, 63, 94, 0.16);
+    stroke: var(--accent-rose-border);
     stroke-width: 1.6;
     stroke-linecap: round;
     stroke-linejoin: round;
@@ -288,11 +264,11 @@
 
 .ecg-line {
     fill: none;
-    stroke: #f43f5e;
-    stroke-width: 2.6;
+    stroke: var(--accent-rose);
+    stroke-width: 2.5;
     stroke-linecap: round;
     stroke-linejoin: round;
-    filter: drop-shadow(0 0 6px rgba(244, 63, 94, 0.75));
+    filter: drop-shadow(0 0 5px var(--accent-rose-bg));
     stroke-dasharray: 100;
     stroke-dashoffset: 100;
     animation: ecgFlow 2.5s ease-in-out infinite;
@@ -302,19 +278,13 @@
     stroke: var(--border-color);
     stroke-width: 1;
     stroke-dasharray: 2 4;
-    opacity: 0.35;
+    opacity: 0.45;
 }
 
 @keyframes ecgFlow {
-    0% {
-        stroke-dashoffset: 100;
-    }
-    85% {
-        stroke-dashoffset: -100;
-    }
-    100% {
-        stroke-dashoffset: -100;
-    }
+    0% { stroke-dashoffset: 100; }
+    85% { stroke-dashoffset: -100; }
+    100% { stroke-dashoffset: -100; }
 }
 
 /* Footer & Comparison Row */
@@ -335,13 +305,13 @@
 }
 
 .heart-rate-resting-label {
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     color: var(--text-muted);
     font-weight: 500;
 }
 
 .heart-rate-resting-val {
-    font-size: 0.8125rem;
+    font-size: 0.85rem;
     font-weight: 700;
     color: var(--text-main);
     letter-spacing: -0.01em;
@@ -362,29 +332,16 @@
     border-radius: 2px;
     background-color: var(--border-color);
     transition: all 0.3s ease;
-    opacity: 0.35;
+    opacity: 0.4;
 }
 
 .spectrum-segment.active {
     opacity: 1;
-    box-shadow: 0 0 6px currentColor;
+    box-shadow: 0 0 5px currentColor;
 }
 
-.spectrum-seg-1.active { background-color: #38bdf8; color: #38bdf8; }
-.spectrum-seg-2.active { background-color: #34d399; color: #34d399; }
-.spectrum-seg-3.active { background-color: #fbbf24; color: #fbbf24; }
-.spectrum-seg-4.active { background-color: #fb923c; color: #fb923c; }
-.spectrum-seg-5.active { background-color: #f43f5e; color: #f43f5e; }
-
-/* Theme adaptations for Light Mode */
-.theme-light .heart-rate-card {
-    background-color: var(--bg-card);
-}
-
-.theme-light .heart-rate-card:hover {
-    background-color: var(--bg-card-solid);
-}
-
-.theme-light .zone-none {
-    background-color: var(--bg-card-solid);
-}
+.spectrum-seg-1.active { background-color: var(--primary); color: var(--primary); }
+.spectrum-seg-2.active { background-color: var(--accent-emerald); color: var(--accent-emerald); }
+.spectrum-seg-3.active { background-color: var(--accent-amber); color: var(--accent-amber); }
+.spectrum-seg-4.active { background-color: var(--accent-orange); color: var(--accent-orange); }
+.spectrum-seg-5.active { background-color: var(--accent-rose); color: var(--accent-rose); }

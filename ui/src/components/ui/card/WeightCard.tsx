@@ -322,7 +322,7 @@ export default function WeightCard() {
                 <text
                     x={posX}
                     y={posY}
-                    fill="#10b981"
+                    fill="var(--accent-emerald)"
                     textAnchor="end"
                     fontSize={11}
                     fontWeight={700}
@@ -345,7 +345,7 @@ export default function WeightCard() {
                         </h2>
                         <div
                             className="goal-status"
-                            style={{ color: loseWeight ? '#34d399' : '#818cf8' }}
+                            style={{ color: loseWeight ? 'var(--accent-emerald)' : 'var(--accent-indigo)' }}
                         >
                             {loseWeight
                                 ? <TrendingDown size={15} aria-hidden="true" />
@@ -386,7 +386,7 @@ export default function WeightCard() {
                                 {targetWeight > 0 && (
                                     <ReferenceLine
                                         y={targetWeight}
-                                        stroke="#10b981"
+                                        stroke="var(--accent-emerald)"
                                         strokeDasharray="5 4"
                                         strokeWidth={1.5}
                                         label={renderTargetLabel}

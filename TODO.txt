@@ -3,4 +3,5 @@ Thiếu Calories tiêu thụ
 Update tính năng múi giờ
 
 Thêm chức năng tự động tính toán macro, calories
+Bổ sung hình ảnh và video hướng dẫn cho các bài tập trong thư viện Exercise
 

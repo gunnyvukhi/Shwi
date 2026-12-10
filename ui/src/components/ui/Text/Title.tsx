@@ -20,10 +20,10 @@ const Title = forwardRef<HTMLHeadingElement, TitleProps>(function Title(
 ) {
 	const mergedStyle: React.CSSProperties = {
 		whiteSpace: 'pre-wrap',
-		fontFamily: "'Barlow Condensed', sans-serif",
+		fontFamily: 'var(--font-display)',
 		fontWeight: '800',
 		...(fontSize ? { fontSize } : { fontSize: 'clamp(2.5rem, 5vw, 4rem)' }),
-		...(lineHeight ? { lineHeight } : { lineHeight: 1.05 }),
+		...(lineHeight ? { lineHeight } : { lineHeight: 1.15 }),
 		...(tcolor ? { color: tcolor } : { color: '#fff' }),
 		letterSpacing: '-0.01em',
 		...(ml ? { marginLeft: ml } : {}),

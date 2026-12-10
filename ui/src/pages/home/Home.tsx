@@ -289,13 +289,13 @@ export default function Home() {
                 </div>
                 <div className="home-mock-widget">
                   <div className="home-mock-widget-title">Recovery Index</div>
-                  <div className="home-mock-widget-val" style={{ color: '#818cf8' }}>
+                  <div className="home-mock-widget-val" style={{ color: 'var(--accent-indigo)' }}>
                     92<span style={{ fontSize: '1rem', color: 'var(--text-muted)' }}>%</span>
                   </div>
                 </div>
                 <div className="home-mock-widget">
                   <div className="home-mock-widget-title">Weekly Volume</div>
-                  <div className="home-mock-widget-val" style={{ color: '#f43f5e' }}>
+                  <div className="home-mock-widget-val" style={{ color: 'var(--accent-rose)' }}>
                     14,250 <span style={{ fontSize: '1rem', color: 'var(--text-muted)' }}>kg</span>
                   </div>
                 </div>
@@ -402,7 +402,7 @@ export default function Home() {
           {/* Feature 2 */}
           <div className="home-deepdive-row reverse">
             <div className="home-deepdive-info">
-              <div className="home-deepdive-badge" style={{ backgroundColor: 'rgba(129, 140, 248, 0.15)', color: '#818cf8' }}>
+              <div className="home-deepdive-badge" style={{ backgroundColor: 'var(--accent-indigo-bg)', color: 'var(--accent-indigo)' }}>
                 <Utensils size={22} />
               </div>
               <h3 className="home-deepdive-title">{t('home.featureDietTitle')}</h3>
@@ -411,20 +411,20 @@ export default function Home() {
             <div className="home-deepdive-visual">
               <div className="home-interactive-card" style={{ display: 'flex', gap: '1rem', height: '220px', alignItems: 'flex-end' }}>
                 <div style={{ flex: 1, background: 'var(--bg-main)', padding: '1rem', borderRadius: '0.75rem', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}>
-                  <div style={{ height: '70%', background: 'rgba(56, 189, 248, 0.3)', borderRadius: '4px', position: 'relative' }}>
+                  <div style={{ height: '70%', background: 'var(--primary-tint)', borderRadius: '4px', position: 'relative' }}>
                     <div style={{ height: '50%', background: 'var(--primary)', borderRadius: '4px 4px 0 0' }} />
                   </div>
                   <div style={{ textAlign: 'center', fontSize: '0.75rem', fontWeight: 'bold', marginTop: '0.5rem', color: 'var(--text-muted)' }}>PROTEIN</div>
                 </div>
                 <div style={{ flex: 1, background: 'var(--bg-main)', padding: '1rem', borderRadius: '0.75rem', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}>
-                  <div style={{ height: '90%', background: 'rgba(129, 140, 248, 0.3)', borderRadius: '4px', position: 'relative' }}>
-                    <div style={{ height: '60%', background: '#818cf8', borderRadius: '4px 4px 0 0' }} />
+                  <div style={{ height: '90%', background: 'var(--accent-indigo-bg)', borderRadius: '4px', position: 'relative' }}>
+                    <div style={{ height: '60%', background: 'var(--accent-indigo)', borderRadius: '4px 4px 0 0' }} />
                   </div>
                   <div style={{ textAlign: 'center', fontSize: '0.75rem', fontWeight: 'bold', marginTop: '0.5rem', color: 'var(--text-muted)' }}>CARBS</div>
                 </div>
                 <div style={{ flex: 1, background: 'var(--bg-main)', padding: '1rem', borderRadius: '0.75rem', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}>
-                  <div style={{ height: '50%', background: 'rgba(244, 63, 94, 0.3)', borderRadius: '4px', position: 'relative' }}>
-                    <div style={{ height: '80%', background: '#f43f5e', borderRadius: '4px 4px 0 0' }} />
+                  <div style={{ height: '50%', background: 'var(--accent-rose-bg)', borderRadius: '4px', position: 'relative' }}>
+                    <div style={{ height: '80%', background: 'var(--accent-rose)', borderRadius: '4px 4px 0 0' }} />
                   </div>
                   <div style={{ textAlign: 'center', fontSize: '0.75rem', fontWeight: 'bold', marginTop: '0.5rem', color: 'var(--text-muted)' }}>FATS</div>
                 </div>

@@ -1,19 +1,8 @@
-/* Home.css - Synchronized with Dashboard Theme Variables & Typography */
+/* Home.css - Synchronized with Unified Theme Variables & Spacing */
 
-.app-wrapper {
-  min-height: 100vh;
-  background-color: var(--bg-main);
-  color: var(--text-main);
-  font-family: 'Barlow', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  transition: background-color 0.3s ease, color 0.3s ease;
+.home-app-wrapper {
   overflow-x: clip;
   padding-bottom: 0 !important;
-}
-
-.theme-dark,
-.theme-light {
-  color: var(--text-main);
-  background-color: var(--bg-main);
 }
 
 .home-app-wrapper main {
@@ -38,14 +27,20 @@
 }
 
 .home-nav-container {
-  max-width: 1280px;
+  max-width: var(--container-max, 1340px);
   margin: 0 auto;
-  height: 4rem;
-  padding: 0 1.5rem;
+  height: var(--header-height, 4rem);
+  padding: 0 var(--space-5, 1.25rem);
   display: flex;
   align-items: center;
   justify-content: space-between;
   position: relative;
+}
+
+@media (min-width: 1280px) {
+  .home-nav-container {
+    padding: 0 var(--space-8, 2rem);
+  }
 }
 
 .home-nav-brand {
@@ -70,7 +65,7 @@
 }
 
 .home-brand-name {
-  font-family: 'Barlow Condensed', sans-serif;
+  font-family: var(--font-display);
   font-size: 1.5rem;
   font-weight: 800;
   letter-spacing: 0.05em;
@@ -94,7 +89,7 @@
 }
 
 .home-nav-link {
-  font-family: 'Barlow', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font-body);
   font-size: 1rem;
   font-weight: 600;
   color: var(--text-muted);
@@ -120,21 +115,22 @@
 }
 
 .home-icon-btn {
-  width: 2.25rem;
-  height: 2.25rem;
+  width: 2.5rem;
+  height: 2.5rem;
   border-radius: 50%;
   border: 1px solid var(--border-color);
-  background-color: var(--bg-card);
+  background-color: var(--bg-elevated, var(--bg-card));
   color: var(--text-main);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: border-color var(--transition-fast), background-color var(--transition-fast), transform var(--transition-fast);
 }
 
 .home-icon-btn:hover {
-  background-color: var(--border-color);
+  background-color: var(--primary-tint);
+  border-color: var(--primary);
   transform: translateY(-1px);
 }
 
@@ -273,10 +269,10 @@
 }
 
 .home-hero-title {
-  font-family: 'Barlow Condensed', sans-serif;
+  font-family: var(--font-display);
   font-size: 2.75rem;
   font-weight: 900;
-  line-height: 1.05;
+  line-height: 1.15;
   text-transform: uppercase;
   letter-spacing: -0.02em;
   margin-bottom: 1.5rem;
@@ -295,7 +291,7 @@
 }
 
 .home-hero-title-highlight {
-  background: linear-gradient(135deg, var(--primary) 0%, #818cf8 100%);
+  background: linear-gradient(135deg, var(--primary) 0%, var(--accent-indigo) 100%);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -333,13 +329,13 @@
   padding: 0 2rem;
   border-radius: 9999px;
   background-color: var(--primary);
-  color: #ffffff;
+  color: var(--on-primary, #082f49);
   font-size: 1rem;
   font-weight: 700;
   border: none;
   cursor: pointer;
-  transition: all 0.2s ease;
-  box-shadow: 0 8px 24px rgba(56, 189, 248, 0.35);
+  transition: background-color var(--transition-fast), transform var(--transition-fast), box-shadow var(--transition-fast);
+  box-shadow: 0 8px 24px var(--accent-glow);
   text-decoration: none;
   width: 100%;
 }
@@ -353,7 +349,7 @@
 .home-cta-primary:hover {
   background-color: var(--primary-hover);
   transform: translateY(-2px);
-  box-shadow: 0 12px 28px rgba(56, 189, 248, 0.45);
+  box-shadow: 0 12px 28px var(--accent-glow);
 }
 
 .home-cta-secondary {
@@ -397,7 +393,7 @@
 }
 
 .home-stat-num {
-  font-family: 'Barlow Condensed', sans-serif;
+  font-family: var(--font-display);
   font-size: 2.25rem;
   font-weight: 800;
   color: var(--text-main);
@@ -506,7 +502,7 @@
 }
 
 .home-mock-widget-val {
-  font-family: 'Barlow Condensed', sans-serif;
+  font-family: var(--font-display);
   font-size: 1.75rem;
   font-weight: 800;
 }
@@ -527,7 +523,7 @@
 }
 
 .home-section-title {
-  font-family: 'Barlow Condensed', sans-serif;
+  font-family: var(--font-display);
   font-size: 2.5rem;
   font-weight: 800;
   text-transform: uppercase;
@@ -587,7 +583,7 @@
 }
 
 .home-feature-card-title {
-  font-family: 'Barlow Condensed', sans-serif;
+  font-family: var(--font-display);
   font-size: 1.35rem;
   font-weight: 700;
   text-transform: uppercase;
@@ -646,7 +642,7 @@
 }
 
 .home-deepdive-title {
-  font-family: 'Barlow Condensed', sans-serif;
+  font-family: var(--font-display);
   font-size: 2.25rem;
   font-weight: 800;
   text-transform: uppercase;
@@ -738,15 +734,16 @@
   gap: 0.5rem;
   padding: 0.35rem 0.9rem;
   border-radius: 9999px;
-  background-color: rgba(129, 140, 248, 0.15);
-  color: #818cf8;
+  background-color: var(--accent-indigo-bg);
+  border: 1px solid var(--accent-indigo-border);
+  color: var(--accent-indigo);
   font-size: 0.85rem;
   font-weight: 600;
   margin-bottom: 1.25rem;
 }
 
 .home-coaching-title {
-  font-family: 'Barlow Condensed', sans-serif;
+  font-family: var(--font-display);
   font-size: 2.5rem;
   font-weight: 800;
   text-transform: uppercase;
@@ -864,7 +861,7 @@
 }
 
 .home-modal-title {
-  font-family: 'Barlow Condensed', sans-serif;
+  font-family: var(--font-display);
   font-size: 1.75rem;
   font-weight: 800;
   text-transform: uppercase;
@@ -880,7 +877,7 @@
 
 .home-modal-close-btn {
   background-color: var(--primary);
-  color: #ffffff;
+  color: var(--on-primary, #082f49);
   border: none;
   border-radius: 9999px;
   padding: 0.65rem 2rem;
@@ -929,7 +926,7 @@
 }
 
 .home-cta-title {
-  font-family: 'Barlow Condensed', sans-serif;
+  font-family: var(--font-display);
   font-size: 2.75rem;
   font-weight: 900;
   text-transform: uppercase;
@@ -964,7 +961,7 @@
 }
 
 .home-footer-container {
-  max-width: 1280px;
+  max-width: var(--container-max, 1340px);
   margin: 0 auto;
 }
 
@@ -1032,7 +1029,7 @@
 }
 
 .home-footer-col-title {
-  font-family: 'Barlow Condensed', sans-serif;
+  font-family: var(--font-display);
   font-size: 1.1rem;
   font-weight: 800;
   text-transform: uppercase;

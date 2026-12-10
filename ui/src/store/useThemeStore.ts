@@ -19,8 +19,18 @@ const getInitialTheme = (): boolean => {
   return true;
 };
 
+const syncDocumentTheme = (isDark: boolean): void => {
+  if (typeof document === 'undefined') return;
+  const root = document.documentElement;
+  root.dataset.theme = isDark ? 'dark' : 'light';
+  root.style.colorScheme = isDark ? 'dark' : 'light';
+};
+
+const initialIsDark = getInitialTheme();
+syncDocumentTheme(initialIsDark);
+
 export const useThemeStore = create<ThemeState>((set, get) => ({
-  isDarkTheme: getInitialTheme(),
+  isDarkTheme: initialIsDark,
 
   toggleTheme: () => {
     set((state) => {
@@ -28,6 +38,7 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
       if (typeof window !== 'undefined' && window.localStorage) {
         localStorage.setItem(STORAGE_KEY, next ? 'dark' : 'light');
       }
+      syncDocumentTheme(next);
       return { isDarkTheme: next };
     });
   },
@@ -36,6 +47,7 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
     if (typeof window !== 'undefined' && window.localStorage) {
       localStorage.setItem(STORAGE_KEY, isDark ? 'dark' : 'light');
     }
+    syncDocumentTheme(isDark);
     set({ isDarkTheme: isDark });
   },
 

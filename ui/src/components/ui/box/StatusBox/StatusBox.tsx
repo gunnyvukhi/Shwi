@@ -12,7 +12,8 @@ const StatusBox: React.FC<StatusBoxProps> = ({
     titleLst = ["Kém", "Trung bình", "Rất tốt"],
     style = {}
 }) => {
-    const colorLst = ["#38bdf8", "#10b981", "#f43f5e"];
+    // Đỏ là yếu (index 0), xanh dương là trung bình (index 1), xanh lá là tốt (index 2)
+    const colorLst = ["#f43f5e", "#38bdf8", "#10b981"];
     const index = status > 0 ? Math.min(status - 1, titleLst.length - 1) : 0;
     const title = titleLst[index] || titleLst[0] || '';
     const color = colorLst[index] || colorLst[0];

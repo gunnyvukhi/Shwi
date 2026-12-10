@@ -117,9 +117,9 @@ export default function Profile() {
   ];
 
   const activeGoals = [
-    { label: 'Target Body Weight', current: formData.currentWeight, target: formData.targetWeight, unit: 'kg', color: 'rgba(99, 102, 241, 1)' },
-    { label: 'Weekly Active Sessions', current: 4, target: 5, unit: 'sessions', color: 'rgba(16, 185, 129, 1)' },
-    { label: 'Monthly Calorie Burn', current: 14500, target: 20000, unit: 'kcal', color: 'rgba(245, 158, 11, 1)' },
+    { label: 'Target Body Weight', current: formData.currentWeight, target: formData.targetWeight, unit: 'kg', color: 'var(--primary)' },
+    { label: 'Weekly Active Sessions', current: 4, target: 5, unit: 'sessions', color: 'var(--accent-emerald)' },
+    { label: 'Monthly Calorie Burn', current: 14500, target: 20000, unit: 'kcal', color: 'var(--accent-amber)' },
   ];
 
   return (
@@ -210,11 +210,11 @@ export default function Profile() {
                 <div className="profile-hero-stat-label">Workouts</div>
               </div>
               <div className="profile-hero-stat-item">
-                <div className="profile-hero-stat-num" style={{ color: '#f59e0b' }}>31</div>
+                <div className="profile-hero-stat-num" style={{ color: 'var(--accent-amber)' }}>31</div>
                 <div className="profile-hero-stat-label">Day Streak</div>
               </div>
               <div className="profile-hero-stat-item">
-                <div className="profile-hero-stat-num" style={{ color: '#10b981' }}>12</div>
+                <div className="profile-hero-stat-num" style={{ color: 'var(--accent-emerald)' }}>12</div>
                 <div className="profile-hero-stat-label">Personal Bests</div>
               </div>
             </div>
@@ -262,7 +262,7 @@ export default function Profile() {
                 </div>
                 <div className="profile-metrics-4grid">
                   <div className="profile-metric-box">
-                    <div className="profile-metric-icon-wrap" style={{ background: 'rgba(236, 72, 153, 0.15)', color: '#ec4899' }}>
+                    <div className="profile-metric-icon-wrap" style={{ background: 'var(--accent-rose-bg)', color: 'var(--accent-rose)' }}>
                       <Scale size={18} />
                     </div>
                     <span className="profile-metric-label">{t('profile.currentWeight')}</span>
@@ -272,7 +272,7 @@ export default function Profile() {
                   </div>
 
                   <div className="profile-metric-box">
-                    <div className="profile-metric-icon-wrap" style={{ background: 'rgba(99, 102, 241, 0.15)', color: 'var(--primary)' }}>
+                    <div className="profile-metric-icon-wrap" style={{ background: 'var(--primary-tint)', color: 'var(--primary)' }}>
                       <Ruler size={18} />
                     </div>
                     <span className="profile-metric-label">{t('profile.height')}</span>
@@ -282,7 +282,7 @@ export default function Profile() {
                   </div>
 
                   <div className="profile-metric-box">
-                    <div className="profile-metric-icon-wrap" style={{ background: 'rgba(16, 185, 129, 0.15)', color: '#10b981' }}>
+                    <div className="profile-metric-icon-wrap" style={{ background: 'var(--accent-emerald-bg)', color: 'var(--accent-emerald)' }}>
                       <Activity size={18} />
                     </div>
                     <span className="profile-metric-label">{t('profile.bmi')}</span>
@@ -292,7 +292,7 @@ export default function Profile() {
                   </div>
 
                   <div className="profile-metric-box">
-                    <div className="profile-metric-icon-wrap" style={{ background: 'rgba(245, 158, 11, 0.15)', color: '#f59e0b' }}>
+                    <div className="profile-metric-icon-wrap" style={{ background: 'var(--accent-amber-bg)', color: 'var(--accent-amber)' }}>
                       <Target size={18} />
                     </div>
                     <span className="profile-metric-label">{t('profile.targetWeight')}</span>
@@ -394,11 +394,11 @@ export default function Profile() {
                 </div>
                 <div className="profile-detail-row">
                   <span className="profile-detail-label">Body Fat %</span>
-                  <span className="profile-detail-val" style={{ color: '#ec4899' }}>{formData.bodyFat}%</span>
+                  <span className="profile-detail-val" style={{ color: 'var(--accent-rose)' }}>{formData.bodyFat}%</span>
                 </div>
                 <div className="profile-detail-row">
                   <span className="profile-detail-label">Resting Heart Rate</span>
-                  <span className="profile-detail-val" style={{ color: '#ef4444' }}>{formData.rhr} BPM</span>
+                  <span className="profile-detail-val" style={{ color: 'var(--accent-rose)' }}>{formData.rhr} BPM</span>
                 </div>
                 <div className="profile-detail-row">
                   <span className="profile-detail-label">Estimated BMR</span>
@@ -406,7 +406,7 @@ export default function Profile() {
                 </div>
                 <div className="profile-detail-row">
                   <span className="profile-detail-label">Daily Water Goal</span>
-                  <span className="profile-detail-val" style={{ color: '#3b82f6' }}>3.5 Liters</span>
+                  <span className="profile-detail-val" style={{ color: 'var(--primary)' }}>3.5 Liters</span>
                 </div>
                 <div className="profile-detail-row">
                   <span className="profile-detail-label">Fitness Program</span>
@@ -414,7 +414,7 @@ export default function Profile() {
                 </div>
                 <div className="profile-detail-row">
                   <span className="profile-detail-label">Storage Backend</span>
-                  <span className="profile-detail-val" style={{ color: '#10b981' }}>Cloudinary Active</span>
+                  <span className="profile-detail-val" style={{ color: 'var(--accent-emerald)' }}>Cloudinary Active</span>
                 </div>
               </div>
             </div>
@@ -445,7 +445,7 @@ export default function Profile() {
                   </div>
                   <div className="profile-workout-stat-group">
                     <span className="profile-workout-stat-label">Calories</span>
-                    <p className="profile-workout-stat-val" style={{ color: '#f59e0b' }}>{w.calories}</p>
+                    <p className="profile-workout-stat-val" style={{ color: 'var(--accent-amber)' }}>{w.calories}</p>
                   </div>
                   <ChevronRight size={18} color="var(--text-muted)" />
                 </div>
@@ -553,7 +553,7 @@ export default function Profile() {
                   value={formData.yob}
                   onChange={(e) => setFormData({ ...formData, yob: Number(e.target.value) })}
                 />
-                <span style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: '4px', display: 'block' }}>
+                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '4px', display: 'block' }}>
                   Calculated Age: {calculatedAge} years old
                 </span>
               </div>

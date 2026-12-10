@@ -1,6 +1,7 @@
 import { Navigate, Outlet } from 'react-router-dom';
 import { PATHS } from './paths';
 import { useAuthStore } from '../store/useAuthStore';
+import { FloatingWorkoutResumeBox } from '../components/ui/other/WorkoutSessionBanner/FloatingWorkoutResumeBox';
 
 export const ProtectedRoute = () => {
   const { isAuthenticated, isInitializing } = useAuthStore();
@@ -13,5 +14,10 @@ export const ProtectedRoute = () => {
     return <Navigate to={PATHS.LOGIN} replace />;
   }
 
-  return <Outlet />;
+  return (
+    <>
+      <Outlet />
+      <FloatingWorkoutResumeBox />
+    </>
+  );
 };

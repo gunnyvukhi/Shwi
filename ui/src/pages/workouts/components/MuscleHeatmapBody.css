@@ -1,0 +1,359 @@
+.muscle-heatmap-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    position: relative;
+}
+
+.view-switch-bar {
+    display: inline-flex;
+    background-color: var(--bg-card-solid, #18181b);
+    border: 1px solid var(--border-color, #27272a);
+    border-radius: 12px;
+    padding: 4px;
+    margin-bottom: 20px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15);
+}
+
+.view-switch-bar .switch-btn {
+    padding: 7px 22px;
+    background: transparent;
+    color: var(--text-muted, #94a3b8);
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 0.875rem;
+    font-weight: 600;
+    transition: all 0.2s ease;
+}
+
+.view-switch-bar .switch-btn:hover {
+    color: var(--text-main, #ffffff);
+    background-color: rgba(255, 255, 255, 0.08);
+}
+
+.view-switch-bar .switch-btn.active {
+    background-color: var(--primary, #38bdf8);
+    color: #0f172a;
+    font-weight: 700;
+    box-shadow: 0 2px 10px rgba(56, 189, 248, 0.4);
+}
+
+.heatmap-body-canvas {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 440px;
+    position: relative;
+}
+
+.heatmap-nav-btn {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: var(--bg-card-solid, #18181b);
+    border: 1px solid var(--border-color, #27272a);
+    color: var(--text-muted, #94a3b8);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    z-index: 1200;
+    transition: all 0.2s ease;
+}
+
+.heatmap-nav-btn:hover {
+    color: var(--primary, #38bdf8);
+    border-color: var(--primary, #38bdf8);
+    background: rgba(56, 189, 248, 0.1);
+}
+
+.heatmap-nav-prev {
+    left: 4px;
+}
+
+.heatmap-nav-next {
+    right: 4px;
+}
+
+.human-body-svg-wrap {
+    display: inline-block;
+    position: relative;
+    height: 432px;
+    width: 320px;
+    vertical-align: middle;
+}
+
+#front-view {
+    margin-left: 18px;
+}
+
+#back-view {
+    margin-left: 28px;
+}
+
+.human-body-svg-wrap svg {
+    position: absolute;
+    left: 50%;
+    pointer-events: none;
+}
+
+/* Base SVG styling */
+.human-body-svg-wrap svg path,
+.human-body-svg-wrap svg polygon,
+.human-body-svg-wrap svg line {
+    fill: #475569;
+    stroke: #64748b;
+    stroke-width: 0.6px;
+    transition: fill 0.25s ease, stroke 0.25s ease, filter 0.25s ease;
+}
+
+.human-body-svg-wrap svg:not(.head):not(.head1) path,
+.human-body-svg-wrap svg:not(.head):not(.head1) polygon {
+    cursor: pointer;
+    pointer-events: auto;
+}
+
+.human-body-svg-wrap svg:not(.head):not(.head1) path:hover,
+.human-body-svg-wrap svg:not(.head):not(.head1) polygon:hover {
+    filter: brightness(1.22) drop-shadow(0 0 6px rgba(56, 189, 248, 0.6));
+}
+
+/* Heatmap Status: Cần tăng cường / Cơ yếu (Weak / Lagging) */
+.human-body-svg-wrap svg.status-weak path,
+.human-body-svg-wrap svg.status-weak polygon {
+    fill: #f43f5e !important; /* Rose / Red alert */
+    stroke: #fda4af !important;
+    stroke-width: 1px;
+    filter: drop-shadow(0 0 6px rgba(244, 63, 94, 0.6));
+    animation: pulse-weak 2.2s infinite ease-in-out;
+}
+
+@keyframes pulse-weak {
+    0%, 100% {
+        filter: drop-shadow(0 0 4px rgba(244, 63, 94, 0.4));
+    }
+    50% {
+        filter: drop-shadow(0 0 10px rgba(244, 63, 94, 0.85));
+    }
+}
+
+/* Heatmap Status: Đang tập (1-7 sets) */
+.human-body-svg-wrap svg.status-active path,
+.human-body-svg-wrap svg.status-active polygon {
+    fill: #38bdf8 !important; /* Cyan / Sky Blue */
+    stroke: #bae6fd !important;
+    stroke-width: 0.8px;
+    filter: drop-shadow(0 0 5px rgba(56, 189, 248, 0.4));
+}
+
+/* Heatmap Status: Tối ưu (>= 8 sets) */
+.human-body-svg-wrap svg.status-optimal path,
+.human-body-svg-wrap svg.status-optimal polygon {
+    fill: #10b981 !important; /* Emerald Green */
+    stroke: #a7f3d0 !important;
+    stroke-width: 0.8px;
+    filter: drop-shadow(0 0 6px rgba(16, 185, 129, 0.45));
+}
+
+/* Heatmap Status: Bình thường */
+.human-body-svg-wrap svg.status-normal path,
+.human-body-svg-wrap svg.status-normal polygon {
+    fill: #334155;
+    stroke: #475569;
+}
+
+.theme-light .human-body-svg-wrap svg.status-normal path,
+.theme-light .human-body-svg-wrap svg.status-normal polygon {
+    fill: #cbd5e1;
+    stroke: #94a3b8;
+}
+
+/* Selected state: Vàng nổi bật */
+.human-body-svg-wrap svg.is-selected path,
+.human-body-svg-wrap svg.is-selected polygon {
+    stroke: #fbbf24 !important;
+    stroke-width: 1.8px !important;
+    filter: drop-shadow(0 0 10px rgba(251, 191, 36, 0.9)) !important;
+}
+
+/* Vị trí các nhóm cơ mặt trước */
+.human-body-svg-wrap svg.head {
+    margin-left: -28.5px;
+    top: -6px;
+    width: 48.2px;
+}
+
+.human-body-svg-wrap svg.traps {
+    margin-left: -54.2px;
+    top: 51px;
+    width: 105.93px;
+}
+
+.human-body-svg-wrap svg.chest {
+    margin-left: -50.5px;
+    top: 86px;
+    width: 95.02px;
+    z-index: 1000;
+}
+
+.human-body-svg-wrap svg.shoulder {
+    margin-left: -69.5px;
+    top: 76.5px;
+    width: 130.8px;
+}
+
+.human-body-svg-wrap svg.abs {
+    margin-left: -46.5px;
+    top: 115px;
+    width: 86.53px;
+    z-index: 900;
+}
+
+.human-body-svg-wrap svg.bicep {
+    margin-left: -71.5px;
+    top: 105px;
+    width: 137.67px;
+}
+
+.human-body-svg-wrap svg.forearm {
+    margin-left: -87.5px;
+    top: 157px;
+    width: 171.04px;
+}
+
+.human-body-svg-wrap svg.thigh {
+    margin-left: -53.5px;
+    top: 203px;
+    width: 102.63px;
+}
+
+.human-body-svg-wrap svg.calf {
+    margin-left: -48.5px;
+    top: 338px;
+    width: 93.91px;
+}
+
+/* Vị trí các nhóm cơ mặt sau */
+.human-body-svg-wrap svg.head1 {
+    margin-left: -27.5px;
+    top: -6px;
+    width: 42.16px;
+}
+
+.human-body-svg-wrap svg.traps1 {
+    margin-left: -40.2px;
+    top: 49px;
+    width: 66.65px;
+}
+
+.human-body-svg-wrap svg.upper {
+    margin-left: -39.5px;
+    top: 65px;
+    width: 65.05px;
+    z-index: 1000;
+}
+
+.human-body-svg-wrap svg.shoulder1 {
+    margin-left: -75.5px;
+    top: 71.5px;
+    width: 137.71px;
+}
+
+.human-body-svg-wrap svg.lats {
+    margin-left: -53.5px;
+    top: 75px;
+    width: 91.57px;
+    z-index: 950;
+}
+
+.human-body-svg-wrap svg.tricep {
+    margin-left: -81.5px;
+    top: 100px;
+    width: 149.35px;
+}
+
+.human-body-svg-wrap svg.forearm1 {
+    margin-left: -112.5px;
+    top: 157px;
+    width: 212.35px;
+}
+
+.human-body-svg-wrap svg.lower {
+    margin-left: -49.5px;
+    top: 153px;
+    width: 83.07px;
+    z-index: 900;
+}
+
+.human-body-svg-wrap svg.glutes {
+    margin-left: -48.5px;
+    top: 200px;
+    width: 81.07px;
+}
+
+.human-body-svg-wrap svg.hams {
+    margin-left: -56.5px;
+    top: 240px;
+    width: 95.91px;
+}
+
+.human-body-svg-wrap svg.calf1 {
+    margin-left: -59.5px;
+    top: 326px;
+    width: 103.43px;
+}
+
+/* Chú giải Heatmap Legend */
+.heatmap-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    justify-content: center;
+    align-items: center;
+    margin-top: 16px;
+    padding: 8px 16px;
+    background: var(--bg-card-solid, #18181b);
+    border: 1px solid var(--border-color, #27272a);
+    border-radius: 20px;
+    font-size: 0.775rem;
+    color: var(--text-muted, #94a3b8);
+}
+
+.legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.legend-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+}
+
+.dot-weak {
+    background-color: #f43f5e;
+    box-shadow: 0 0 6px #f43f5e;
+}
+
+.dot-active {
+    background-color: #38bdf8;
+    box-shadow: 0 0 6px #38bdf8;
+}
+
+.dot-optimal {
+    background-color: #10b981;
+    box-shadow: 0 0 6px #10b981;
+}
+
+.dot-normal {
+    background-color: #64748b;
+}
+

@@ -1,71 +1,82 @@
-.logo-container {
+.shwi-logo-container {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.625rem;
   cursor: pointer;
   -webkit-user-select: none;
   user-select: none;
-  transition: opacity 0.2s ease, transform 0.2s ease;
+  transition: opacity var(--transition-fast), transform var(--transition-fast);
+  border-radius: var(--radius-sm);
 }
 
-.logo-container:hover {
-  opacity: 0.9;
+.shwi-logo-container:hover {
+  opacity: 0.92;
   transform: translateY(-1px);
 }
 
-.logo-icon {
-  width: 2.5rem;
-  height: 2.5rem;
-  border-radius: 0.5rem;
+.shwi-logo-icon {
+  width: 2.35rem;
+  height: 2.35rem;
+  border-radius: var(--radius-sm);
+  background-color: var(--primary, #38bdf8);
+  color: var(--on-primary, #082f49);
   display: flex;
   align-items: center;
   justify-content: center;
+  box-shadow: 0 4px 12px var(--accent-glow, rgba(56, 189, 248, 0.2));
+  flex-shrink: 0;
 }
 
-.logo-text {
-  font-family: 'Barlow Condensed', sans-serif;
+.shwi-logo-text {
+  font-family: var(--font-display);
   font-weight: 800;
-  font-size: 1.25rem;
-  color: var(--text-main, #fff);
-  letter-spacing: 0.18em;
+  font-size: 1.35rem;
+  color: var(--text-main, #ffffff);
+  letter-spacing: 0.14em;
   text-transform: uppercase;
+  line-height: 1;
 }
 
-.mobile-logo-container {
+.shwi-mobile-logo-container {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.625rem;
   cursor: pointer;
   -webkit-user-select: none;
   user-select: none;
-  transition: opacity 0.2s ease, transform 0.2s ease;
+  margin-bottom: 1.25rem;
+  transition: opacity var(--transition-fast), transform var(--transition-fast);
+  border-radius: var(--radius-sm);
 }
 
-.mobile-logo-container:hover {
-  opacity: 0.9;
+.shwi-mobile-logo-container:hover {
+  opacity: 0.92;
   transform: translateY(-1px);
 }
 
 @media (min-width: 1024px) {
-  .mobile-logo-container {
+  .shwi-mobile-logo-container {
     display: none;
   }
 }
 
-.mobile-logo-icon {
+.shwi-mobile-logo-icon {
   width: 2.25rem;
   height: 2.25rem;
-  border-radius: 0.5rem;
+  border-radius: var(--radius-sm);
+  background-color: var(--primary, #38bdf8);
+  color: var(--on-primary, #082f49);
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
 }
 
-.mobile-logo-text {
-  font-family: 'Barlow Condensed', sans-serif;
+.shwi-mobile-logo-text {
+  font-family: var(--font-display);
   font-weight: 800;
-  font-size: 1.2rem;
-  letter-spacing: 0.18em;
+  font-size: 1.25rem;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--text-main, #fff);
+  color: var(--text-main, #ffffff);
 }

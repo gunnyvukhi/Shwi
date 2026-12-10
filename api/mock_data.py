@@ -6,8 +6,9 @@ khớp 100% với database schema mới trong models.py.
 
 from datetime import date, datetime, timedelta, timezone
 from models import (
-    db, User, UserInfo, BodyConditionLog,
-    SleepLog, StepLog, WorkoutPlan, WorkoutLog, MealLog
+    db, User, UserInfo, BodyConditionLog, Exercise,
+    SleepLog, StepLog, WorkoutPlan, WorkoutPlanDetail, WorkoutPlanDetailEx,
+    WorkoutLog, WorkoutLogDetail, MealLog
 )
 import firebase_service
 
@@ -53,8 +54,8 @@ def create_or_get_test_user(
     info.target_weight = 64.0
     info.target_steps = 12000
     info.gender = 0  # 0: Male
-    info.phone = "+1 555-0199"
-    info.yob = 1998  # 28 years old
+    info.phone = "+84 555-0199-1234"
+    info.yob = 2001  # 25 years old
     db.session.commit()
 
     return user
@@ -78,8 +79,10 @@ def seed_mock_logs(user_id: int, clear_existing: bool = True) -> dict:
         BodyConditionLog.query.filter_by(user_id=user_id).delete()
         SleepLog.query.filter_by(user_id=user_id).delete()
         StepLog.query.filter_by(user_id=user_id).delete()
-        WorkoutLog.query.filter_by(user_id=user_id).delete()
-        WorkoutPlan.query.filter_by(user_id=user_id).delete()
+        for w_log in WorkoutLog.query.filter_by(user_id=user_id).all():
+            db.session.delete(w_log)
+        for w_plan in WorkoutPlan.query.filter_by(user_id=user_id).all():
+            db.session.delete(w_plan)
         MealLog.query.filter_by(user_id=user_id).delete()
         db.session.commit()
 
@@ -102,12 +105,12 @@ def seed_mock_logs(user_id: int, clear_existing: bool = True) -> dict:
     ]
     db.session.add_all(body_logs)
 
-    # 2. WorkoutPlan & WorkoutLog
+    # 2. WorkoutPlan, WorkoutPlanDetail & WorkoutLog
     plan1 = WorkoutPlan(
         user_id=user_id,
         name='Push Pull Legs',
         priority=1,
-        note='3-day split focused on progressive overload and hypertrophy'
+        length=2
     )
     db.session.add(plan1)
     db.session.flush()
@@ -116,17 +119,37 @@ def seed_mock_logs(user_id: int, clear_existing: bool = True) -> dict:
         user_id=user_id,
         name='Upper/Lower',
         priority=2,
-        note='4-day split focused on strength'
+        length=2
     )
     db.session.add(plan2)
     db.session.flush()
+
+    push_detail = WorkoutPlanDetail(plan_id=plan1.id, day_order=1, title='Push Day', day_type='WORKOUT')
+    pull_detail = WorkoutPlanDetail(plan_id=plan1.id, day_order=2, title='Pull Day', day_type='WORKOUT')
+    upper_detail = WorkoutPlanDetail(plan_id=plan2.id, day_order=1, title='Upper Day', day_type='WORKOUT')
+    lower_detail = WorkoutPlanDetail(plan_id=plan2.id, day_order=2, title='Lower Day', day_type='WORKOUT')
+    db.session.add_all([push_detail, pull_detail, upper_detail, lower_detail])
+    db.session.flush()
+
+    sample_exercises = Exercise.query.limit(2).all()
+    if sample_exercises:
+        for idx, ex in enumerate(sample_exercises, start=1):
+            push_detail.exercises.append(WorkoutPlanDetailEx(
+                exercise_id=ex.id,
+                exercise_order=idx,
+                sets=4 if idx == 1 else 3,
+                reps='8-10' if idx == 1 else '12',
+                weight_kg=60.0 if idx == 1 else 20.0,
+            ))
+        db.session.flush()
 
     # Tạo các buổi tập trong tuần này (Monday -> hôm nay)
     monday = today - timedelta(days=today.weekday())
     w_logs = [
         WorkoutLog(
             user_id=user_id,
-            plan_id=plan1.id,
+            plan_detail_id=push_detail.id,
+            workout_date=monday,
             workout_name='Push Day',
             duration_minutes=60,
             note='Barbell Bench Press 4x8, OHP 3x10, Tricep Dips 3x12',
@@ -134,7 +157,8 @@ def seed_mock_logs(user_id: int, clear_existing: bool = True) -> dict:
         ),
         WorkoutLog(
             user_id=user_id,
-            plan_id=plan1.id,
+            plan_detail_id=pull_detail.id,
+            workout_date=monday + timedelta(days=2),
             workout_name='Pull Day (Back, Biceps, Rear Delts)',
             duration_minutes=65,
             note='Deadlifts 3x5, Lat Pulldown 4x10, Barbell Curls 3x12',
@@ -142,7 +166,8 @@ def seed_mock_logs(user_id: int, clear_existing: bool = True) -> dict:
         ),
         WorkoutLog(
             user_id=user_id,
-            plan_id=plan2.id,
+            plan_detail_id=upper_detail.id,
+            workout_date=monday + timedelta(days=2),
             workout_name='Upper Day',
             duration_minutes=45,
             note='Bench Press, Lat Pulldown, Lateral Raises',
@@ -150,13 +175,16 @@ def seed_mock_logs(user_id: int, clear_existing: bool = True) -> dict:
         ),
         WorkoutLog(
             user_id=user_id,
-            plan_id=plan2.id,
+            plan_detail_id=lower_detail.id,
+            workout_date=monday + timedelta(days=1),
             workout_name='Lower Day',
             duration_minutes=45,
             note='Squats, Deadlifts, Leg Extensions',
             created_at=datetime(monday.year, monday.month, monday.day, 17, 30, tzinfo=timezone.utc) + timedelta(days=1)
         )
     ]
+    if sample_exercises:
+        w_logs[0].populate_from_plan_detail(push_detail)
     db.session.add_all(w_logs)
 
     # 3. StepLog (Đầy đủ 6 khung giờ hôm nay theo STANDARD_INTERVALS)

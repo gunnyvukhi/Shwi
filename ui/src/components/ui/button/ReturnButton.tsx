@@ -7,8 +7,8 @@ type Props = {
 const ReturnButton: React.FC<Props> = ({ label = 'Submit'}) => {
 
   return (
-    <button type="submit" className="submit-btn" style={{backgroundColor : theme.colors.primary}}>
-      <ChevronLeft size={18} className="submit-icon" />
+    <button type="submit" className="submit-btn" style={{ backgroundColor: theme.colors.primary, color: theme.colors.onPrimary }}>
+      <ChevronLeft size={18} className="submit-icon" aria-hidden="true" />
       {label}
     </button>
   );

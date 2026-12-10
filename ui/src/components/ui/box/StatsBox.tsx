@@ -19,7 +19,7 @@ const containerStyle: React.CSSProperties = {
 };
 
 const valueStyle: React.CSSProperties = {
-  fontFamily: "'Barlow Condensed', sans-serif",
+  fontFamily: "var(--font-display)",
   fontSize: "2rem",
   fontWeight: 700,
   lineHeight: 1.1,

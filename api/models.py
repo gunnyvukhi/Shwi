@@ -5,6 +5,12 @@
 from flask_sqlalchemy import SQLAlchemy
 from werkzeug.security import generate_password_hash, check_password_hash
 from datetime import date, datetime, timedelta, timezone
+from helper import (
+    format_utc_iso,
+    normalize_exercise_prescription,
+    normalize_list_fields,
+    normalize_workout_date,
+)
 db = SQLAlchemy()
 
 class User(db.Model):
@@ -326,28 +332,26 @@ class User(db.Model):
             # start_of_week là Thứ 2 (weekday 0)
             start_of_week = today - timedelta(days=today.weekday())
 
-            start_naive = datetime(start_of_week.year, start_of_week.month, start_of_week.day, 0, 0, 0)
-            end_naive = datetime(today.year, today.month, today.day, 23, 59, 59, 999999)
-            start_utc = start_naive.replace(tzinfo=timezone.utc)
-            end_utc = end_naive.replace(tzinfo=timezone.utc)
-
             logs = self.workout_logs.filter(
-                db.or_(
-                    db.and_(WorkoutLog.created_at >= start_naive, WorkoutLog.created_at <= end_naive),
-                    db.and_(WorkoutLog.created_at >= start_utc, WorkoutLog.created_at <= end_utc)
-                )
-            ).order_by(WorkoutLog.created_at.asc(), WorkoutLog.id.asc()).all()
+                WorkoutLog.workout_date >= start_of_week,
+                WorkoutLog.workout_date <= today
+            ).order_by(
+                WorkoutLog.workout_date.asc(),
+                WorkoutLog.created_at.asc(),
+                WorkoutLog.id.asc()
+            ).all()
 
             if not logs:
                 return {}
 
-            # Nhóm logs theo ngày
+            # Nhóm logs theo ngày tập thực tế
             logs_by_date = {}
             for log in logs:
-                dt = log.created_at
-                if not dt:
+                d = log.workout_date
+                if not d and log.created_at:
+                    d = log.created_at.date() if hasattr(log.created_at, 'date') else log.created_at
+                if not d:
                     continue
-                d = dt.date() if hasattr(dt, 'date') else dt
                 if d not in logs_by_date:
                     logs_by_date[d] = []
                 logs_by_date[d].append(log)
@@ -623,6 +627,64 @@ class BodyConditionLog(db.Model):
 # Specialized Health & Fitness Log Models
 # ==========================================
 
+
+class Exercise(db.Model):
+    """
+    Danh mục bài tập chuẩn hóa tham khảo từ free-exercise-db (không kèm hình ảnh/video).
+    """
+    __tablename__ = 'exercises'
+    __allow_unmapped__ = True
+
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    slug = db.Column(db.String(150), unique=True, nullable=False, index=True)
+    name = db.Column(db.String(150), nullable=False, index=True)
+    force = db.Column(db.String(30), nullable=True)       # 'push' | 'pull' | 'static' | None
+    level = db.Column(db.String(30), nullable=True, index=True)       # 'beginner' | 'intermediate' | 'expert'
+    mechanic = db.Column(db.String(30), nullable=True)    # 'compound' | 'isolation' | None
+    equipment = db.Column(db.String(50), nullable=True, index=True)   # 'barbell' | 'dumbbell' | 'body only' | ...
+    category = db.Column(db.String(50), nullable=True, index=True)    # 'strength' | 'stretching' | 'cardio' | ...
+    primary_muscles = db.Column(db.JSON, nullable=False, default=list)
+    secondary_muscles = db.Column(db.JSON, nullable=False, default=list)
+    instructions = db.Column(db.JSON, nullable=False, default=list)
+    created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
+    updated_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+
+    plan_detail_entries = db.relationship(
+        'WorkoutPlanDetailEx',
+        backref='exercise',
+        lazy='dynamic',
+    )
+    log_detail_entries = db.relationship(
+        'WorkoutLogDetail',
+        backref='exercise',
+        lazy='dynamic',
+    )
+
+    def __init__(self, **kwargs):
+        normalize_list_fields(kwargs, ('primary_muscles', 'secondary_muscles', 'instructions'))
+        super().__init__(**kwargs)
+
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'slug': self.slug,
+            'name': self.name,
+            'force': self.force,
+            'level': self.level,
+            'mechanic': self.mechanic,
+            'equipment': self.equipment,
+            'category': self.category,
+            'primaryMuscles': self.primary_muscles or [],
+            'secondaryMuscles': self.secondary_muscles or [],
+            'instructions': self.instructions or [],
+            'createdAt': format_utc_iso(self.created_at),
+            'updatedAt': format_utc_iso(self.updated_at),
+        }
+
+    def __repr__(self):
+        return f"<Exercise id={self.id} slug={self.slug!r} name={self.name!r}>"
+
+
 class WorkoutPlan(db.Model):
     __tablename__ = 'workout_plans'
     __allow_unmapped__ = True
@@ -631,67 +693,288 @@ class WorkoutPlan(db.Model):
     user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
     name = db.Column(db.String(100), nullable=False)  # Ví dụ: 'Push Pull Legs', '3 Day Split'
     priority = db.Column(db.Integer, nullable=False, default=1) # Thứ tự hiển thị
-    note = db.Column(db.Text, nullable=True)
+    length = db.Column(db.Integer, nullable=False, default=1) # Độ dài chu kì tập
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
     updated_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
 
-    # 1 WorkoutPlan có nhiều WorkoutLog
-    workout_logs = db.relationship('WorkoutLog', backref='workout_plan', lazy='dynamic')
+    # 1 WorkoutPlan có nhiều buổi tập (WorkoutPlanDetail) theo thứ tự day_order
+    details = db.relationship(
+        'WorkoutPlanDetail',
+        backref='workout_plan',
+        cascade='all, delete-orphan',
+        order_by='WorkoutPlanDetail.day_order.asc()',
+        lazy='select'
+    )
+
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
 
-    def to_dict(self):
-        created_at_iso = None
-        if self.created_at:
-            dt = self.created_at
-            if dt.tzinfo is None:
-                dt = dt.replace(tzinfo=timezone.utc)
-            created_at_iso = dt.isoformat()
-
-        return {
+    def to_dict(self, include_details: bool = True):
+        data = {
             'id': self.id,
             'userId': str(self.user_id),
             'name': self.name,
             'priority': self.priority,
-            'note': self.note,
-            'createdAt': created_at_iso
+            'length': self.length,
+            'createdAt': format_utc_iso(self.created_at),
+            'updatedAt': format_utc_iso(self.updated_at),
         }
+        if include_details:
+            data['details'] = [detail.to_dict() for detail in self.details]
+        return data
+
+
+class WorkoutPlanDetail(db.Model):
+    """
+    Chi tiết từng buổi tập trong một WorkoutPlan kèm thứ tự buổi.
+    Mỗi bản ghi đại diện cho 1 buổi tập (hoặc ngày nghỉ) trong chu kỳ kế hoạch.
+    """
+    __tablename__ = 'workout_plan_details'
+    __allow_unmapped__ = True
+    __table_args__ = (
+        db.UniqueConstraint('plan_id', 'day_order', name='uq_workout_plan_detail_order'),
+        db.Index('idx_wpd_plan_order', 'plan_id', 'day_order'),
+    )
+
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    plan_id = db.Column(db.Integer, db.ForeignKey('workout_plans.id', ondelete='CASCADE'), nullable=False, index=True)
+    day_order = db.Column(db.Integer, nullable=False)  # Thứ tự buổi tập trong chu kỳ (1, 2, 3, ...)
+    title = db.Column(db.String(100), nullable=True, default='')  # Tên buổi tập: 'PUSH', 'PULL', 'LEGS', ...
+    day_type = db.Column(db.String(20), nullable=False, default='WORKOUT')  # 'WORKOUT' | 'REST'
+    created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
+    updated_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+
+    exercises = db.relationship(
+        'WorkoutPlanDetailEx',
+        backref='plan_detail',
+        cascade='all, delete-orphan',
+        order_by='WorkoutPlanDetailEx.exercise_order.asc()',
+        lazy='select',
+    )
+    # 1 WorkoutPlanDetail có nhiều WorkoutLog (N-1 từ WorkoutLog -> WorkoutPlanDetail)
+    workout_logs = db.relationship(
+        'WorkoutLog',
+        backref='plan_detail',
+        lazy='dynamic',
+    )
+
+    def __init__(self, **kwargs):
+        day_type = str(kwargs.get('day_type') or 'WORKOUT').upper()
+        kwargs['day_type'] = day_type
+
+        super().__init__(**kwargs)
+
+    def to_dict(self, include_exercises: bool = True):
+        data = {
+            'id': self.id,
+            'planId': self.plan_id,
+            'dayOrder': self.day_order,
+            'title': self.title or '',
+            'dayType': self.day_type,
+            'createdAt': format_utc_iso(self.created_at),
+            'updatedAt': format_utc_iso(self.updated_at),
+        }
+        if include_exercises:
+            data['exercises'] = [ex.to_dict() for ex in self.exercises]
+        return data
+
+    def __repr__(self):
+        return f"<WorkoutPlanDetail plan={self.plan_id} order={self.day_order} title={self.title!r}>"
+
+
+class WorkoutPlanDetailEx(db.Model):
+    """
+    Bảng liên kết từng buổi tập (WorkoutPlanDetail) với các bài tập (Exercise)
+    kèm thứ tự bài tập, số set, số rep và mức tạ (kg).
+    """
+    __tablename__ = 'workout_plan_detail_ex'
+    __allow_unmapped__ = True
+    __table_args__ = (
+        db.Index('idx_wpde_detail_order', 'detail_id', 'exercise_order'),
+    )
+
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    detail_id = db.Column(db.Integer, db.ForeignKey('workout_plan_details.id', ondelete='CASCADE'), nullable=False, index=True)
+    exercise_id = db.Column(db.Integer, db.ForeignKey('exercises.id', ondelete='CASCADE'), nullable=False, index=True)
+    exercise_order = db.Column(db.Integer, nullable=False, default=1)
+    sets = db.Column(db.Integer, nullable=False, default=4)
+    reps = db.Column(db.String(20), nullable=False, default='10')  # Hỗ trợ '10', '8-12', 'AMRAP', ...
+    weight_kg = db.Column(db.Float, nullable=True, default=0.0)
+    rest_seconds = db.Column(db.Integer, nullable=False, default=90)
+    created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
+    updated_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+
+    log_entries = db.relationship(
+        'WorkoutLogDetail',
+        backref='plan_detail_ex',
+        lazy='dynamic',
+    )
+
+    def __init__(self, **kwargs):
+        normalize_exercise_prescription(kwargs)
+        super().__init__(**kwargs)
+
+    def to_dict(self, include_exercise: bool = True):
+        data = {
+            'id': self.id,
+            'detailId': self.detail_id,
+            'exerciseId': self.exercise_id,
+            'exerciseOrder': self.exercise_order,
+            'sets': self.sets,
+            'reps': self.reps,
+            'weightKg': self.weight_kg,
+            'restSeconds': self.rest_seconds,
+            'createdAt': format_utc_iso(self.created_at),
+            'updatedAt': format_utc_iso(self.updated_at),
+        }
+        if include_exercise and self.exercise:
+            data['exercise'] = self.exercise.to_dict()
+        return data
+
+    def __repr__(self):
+        return (
+            f"<WorkoutPlanDetailEx detail={self.detail_id} ex={self.exercise_id} "
+            f"order={self.exercise_order} sets={self.sets} reps={self.reps!r} "
+            f"weight_kg={self.weight_kg} rest_seconds={self.rest_seconds}>"
+        )
+
 
 class WorkoutLog(db.Model):
     """
-    Exercise sessions and workout tracking entries.
+    Buổi tập thực tế trong ngày của người dùng.
+    Có quan hệ N-1 tới WorkoutPlanDetail (buổi mẫu trong kế hoạch).
     """
     __tablename__ = 'workout_logs'
     __allow_unmapped__ = True
+    __table_args__ = (
+        db.Index('idx_wl_user_date', 'user_id', 'workout_date'),
+    )
 
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
-    plan_id = db.Column(db.Integer, db.ForeignKey('workout_plans.id', ondelete='CASCADE'), nullable=True, index=True)
+    plan_detail_id = db.Column(db.Integer, db.ForeignKey('workout_plan_details.id', ondelete='SET NULL'), nullable=True, index=True)
+    workout_date = db.Column(db.Date, nullable=False, default=lambda: datetime.now(timezone.utc).date(), index=True)
     workout_name = db.Column(db.String(100), nullable=False)  # 'Push Workout', 'Leg Day', 'Cardio Run'
     duration_minutes = db.Column(db.Integer, nullable=False, default=45)
     note = db.Column(db.Text, nullable=True)
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
+    updated_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+
+    details = db.relationship(
+        'WorkoutLogDetail',
+        backref='workout_log',
+        cascade='all, delete-orphan',
+        order_by='WorkoutLogDetail.exercise_order.asc()',
+        lazy='select',
+    )
 
     def __init__(self, **kwargs):
+        normalize_workout_date(kwargs)
         super().__init__(**kwargs)
 
-    def to_dict(self):
-        created_at_iso = None
-        if self.created_at:
-            dt = self.created_at
-            if dt.tzinfo is None:
-                dt = dt.replace(tzinfo=timezone.utc)
-            created_at_iso = dt.isoformat()
+    def populate_from_plan_detail(self, plan_detail=None):
+        """Khởi tạo danh sách bài tập thực tế từ mẫu WorkoutPlanDetail để người dùng tùy chỉnh."""
+        target_detail = plan_detail or self.plan_detail
+        if target_detail is None:
+            return []
 
-        return {
+        if self.plan_detail_id is None and target_detail.id is not None:
+            self.plan_detail_id = target_detail.id
+        if not self.workout_name:
+            self.workout_name = target_detail.title or 'Workout'
+
+        created_entries = []
+        for plan_ex in target_detail.exercises:
+            entry = WorkoutLogDetail(
+                plan_detail_ex_id=plan_ex.id,
+                exercise_id=plan_ex.exercise_id,
+                exercise_order=plan_ex.exercise_order,
+                sets=plan_ex.sets,
+                reps=plan_ex.reps,
+                weight_kg=plan_ex.weight_kg,
+                rest_seconds=plan_ex.rest_seconds,
+            )
+            self.details.append(entry)
+            created_entries.append(entry)
+        return created_entries
+
+    def to_dict(self, include_details: bool = True):
+        data = {
             'id': self.id,
             'userId': str(self.user_id),
-            'planId': str(self.plan_id) if self.plan_id else None,
+            'planDetailId': self.plan_detail_id,
+            'planId': self.plan_detail.plan_id if self.plan_detail else None,
+            'workoutDate': self.workout_date.isoformat() if self.workout_date else None,
             'workoutName': self.workout_name,
             'durationMinutes': self.duration_minutes,
             'note': self.note,
-            'createdAt': created_at_iso
+            'createdAt': format_utc_iso(self.created_at),
+            'updatedAt': format_utc_iso(self.updated_at),
         }
+        if include_details:
+            data['details'] = [d.to_dict() for d in self.details]
+        return data
+
+    def __repr__(self):
+        return (
+            f"<WorkoutLog id={self.id} user={self.user_id} "
+            f"plan_detail={self.plan_detail_id} date={self.workout_date} name={self.workout_name!r}>"
+        )
+
+
+class WorkoutLogDetail(db.Model):
+    """
+    Chi tiết từng bài tập thực tế đã tập trong một WorkoutLog.
+    Có thể sao chép từ WorkoutPlanDetailEx hoặc thêm/chỉnh sửa tùy buổi tập hôm đó.
+    """
+    __tablename__ = 'workout_log_details'
+    __allow_unmapped__ = True
+    __table_args__ = (
+        db.Index('idx_wld_log_order', 'workout_log_id', 'exercise_order'),
+    )
+
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    workout_log_id = db.Column(db.Integer, db.ForeignKey('workout_logs.id', ondelete='CASCADE'), nullable=False, index=True)
+    plan_detail_ex_id = db.Column(db.Integer, db.ForeignKey('workout_plan_detail_ex.id', ondelete='SET NULL'), nullable=True, index=True)
+    exercise_id = db.Column(db.Integer, db.ForeignKey('exercises.id', ondelete='CASCADE'), nullable=False, index=True)
+    exercise_order = db.Column(db.Integer, nullable=False, default=1)
+    sets = db.Column(db.Integer, nullable=False, default=4)
+    reps = db.Column(db.String(20), nullable=False, default='10')  # Hỗ trợ '10', '8-12', '10,10,8,8', 'AMRAP', ...
+    weight_kg = db.Column(db.Float, nullable=True, default=0.0)
+    rest_seconds = db.Column(db.Integer, nullable=False, default=90)
+    note = db.Column(db.Text, nullable=True)
+    created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
+    updated_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+
+    def __init__(self, **kwargs):
+        normalize_exercise_prescription(kwargs)
+        super().__init__(**kwargs)
+
+    def to_dict(self, include_exercise: bool = True):
+        data = {
+            'id': self.id,
+            'workoutLogId': self.workout_log_id,
+            'planDetailExId': self.plan_detail_ex_id,
+            'exerciseId': self.exercise_id,
+            'exerciseOrder': self.exercise_order,
+            'sets': self.sets,
+            'reps': self.reps,
+            'weightKg': self.weight_kg,
+            'restSeconds': self.rest_seconds,
+            'note': self.note,
+            'createdAt': format_utc_iso(self.created_at),
+            'updatedAt': format_utc_iso(self.updated_at),
+        }
+        if include_exercise and self.exercise:
+            data['exercise'] = self.exercise.to_dict()
+        return data
+
+    def __repr__(self):
+        return (
+            f"<WorkoutLogDetail log={self.workout_log_id} ex={self.exercise_id} "
+            f"order={self.exercise_order} sets={self.sets} reps={self.reps!r} "
+            f"weight_kg={self.weight_kg} rest_seconds={self.rest_seconds}>"
+        )
 
 class StepLog(db.Model):
     """

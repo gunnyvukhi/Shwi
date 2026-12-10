@@ -15,12 +15,13 @@ const SubmitButton: React.FC<Props> = ({ label = 'Submit', disabled = false }) =
       disabled={disabled}
       style={{
         backgroundColor: theme.colors.primary,
+        color: theme.colors.onPrimary,
         opacity: disabled ? 0.6 : 1,
         cursor: disabled ? 'not-allowed' : 'pointer'
       }}
     >
       {label}
-      <ChevronRight size={18} className="submit-icon" />
+      <ChevronRight size={18} className="submit-icon" aria-hidden="true" />
     </button>
   );
 };

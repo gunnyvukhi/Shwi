@@ -4,7 +4,8 @@ from flask import Flask
 
 from models import (
     db, User, UserInfo, BodyConditionLog,
-    SleepLog, StepLog, WorkoutPlan, WorkoutLog, MealLog
+    Exercise, SleepLog, StepLog, WorkoutPlan, WorkoutPlanDetail,
+    WorkoutPlanDetailEx, WorkoutLog, WorkoutLogDetail, MealLog
 )
 
 class TestModels(unittest.TestCase):
@@ -141,25 +142,293 @@ class TestModels(unittest.TestCase):
         db.session.add(user)
         db.session.commit()
 
-        plan = WorkoutPlan(user_id=user.id, name='Upper Lower Split', priority=1)
+        plan = WorkoutPlan(user_id=user.id, name='Upper Lower Split', priority=1, length=2)
         db.session.add(plan)
-        db.session.commit()
+        db.session.flush()
 
-        w_log = WorkoutLog(
-            user_id=user.id,
+        plan_detail = WorkoutPlanDetail(
             plan_id=plan.id,
+            day_order=1,
+            title='Upper Body Power',
+            day_type='WORKOUT',
+        )
+        db.session.add(plan_detail)
+        db.session.flush()
+
+        w_log1 = WorkoutLog(
+            user_id=user.id,
+            plan_detail_id=plan_detail.id,
             workout_name='Upper Body Power',
             duration_minutes=60,
             note='Bench, Rows, OHP'
         )
-        db.session.add(w_log)
+        w_log2 = WorkoutLog(
+            user_id=user.id,
+            plan_detail_id=plan_detail.id,
+            workout_name='Upper Body Power (Week 2)',
+            duration_minutes=65,
+        )
+        db.session.add_all([w_log1, w_log2])
         db.session.commit()
 
-        self.assertEqual(plan.workout_logs.count(), 1)
-        self.assertEqual(w_log.workout_plan.name, 'Upper Lower Split')
+        self.assertEqual(plan_detail.workout_logs.count(), 2)
+        self.assertEqual(w_log1.plan_detail.title, 'Upper Body Power')
+
+        w_dict = w_log1.to_dict()
+        self.assertEqual(w_dict['planDetailId'], plan_detail.id)
+        self.assertEqual(w_dict['planId'], plan.id)
 
         week_logs = user.get_this_week_workout_logs()
         self.assertIsInstance(week_logs, dict)
+        self.assertGreaterEqual(len(week_logs), 1)
+
+    def test_workout_plan_details_ordering_and_cascade(self):
+        user = User(email='plandetail@shwi.com', name='Plan Detail Tester')
+        user.set_password('Pass123')
+        db.session.add(user)
+        db.session.commit()
+
+        plan = WorkoutPlan(user_id=user.id, name='Push Pull Legs', priority=1, length=3)
+        db.session.add(plan)
+        db.session.flush()
+
+        # Insert out of order (3, 1, 2) to verify day_order sorting
+        d3 = WorkoutPlanDetail(
+            plan_id=plan.id,
+            day_order=3,
+            day_type='REST',
+            title='Rest Day'
+        )
+        d1 = WorkoutPlanDetail(
+            plan_id=plan.id,
+            day_order=1,
+            title='PUSH'
+        )
+        d2 = WorkoutPlanDetail(
+            plan_id=plan.id,
+            day_order=2,
+            title='PULL'
+        )
+        db.session.add_all([d3, d1, d2])
+        db.session.commit()
+        db.session.refresh(plan)
+
+        ordered_orders = [d.day_order for d in plan.details]
+        self.assertEqual(ordered_orders, [1, 2, 3])
+        self.assertEqual(plan.details[2].day_type, 'REST')
+
+        plan_dict = plan.to_dict()
+        self.assertEqual([d['dayOrder'] for d in plan_dict['details']], [1, 2, 3])
+        self.assertEqual(plan_dict['length'], 3)
+
+        plan_id = plan.id
+        db.session.delete(plan)
+        db.session.commit()
+        self.assertEqual(WorkoutPlanDetail.query.filter_by(plan_id=plan_id).count(), 0)
+
+    def test_exercise_and_workout_plan_detail_ex(self):
+        user = User(email='detailex@shwi.com', name='DetailEx Tester')
+        user.set_password('Pass123')
+        db.session.add(user)
+        db.session.commit()
+
+        plan = WorkoutPlan(user_id=user.id, name='Upper Body', priority=1, length=1)
+        db.session.add(plan)
+        db.session.flush()
+
+        detail = WorkoutPlanDetail(plan_id=plan.id, day_order=1, title='UPPER')
+        db.session.add(detail)
+        db.session.flush()
+
+        ex1 = Exercise(
+            slug='barbell-bench-press',
+            name='Barbell Bench Press',
+            force='push',
+            level='beginner',
+            mechanic='compound',
+            equipment='barbell',
+            category='strength',
+            primary_muscles=['chest'],
+            secondary_muscles=['shoulders', 'triceps'],
+            instructions=['Lie on bench', 'Press bar up'],
+        )
+        ex2 = Exercise(
+            slug='dumbbell-flyes',
+            name='Dumbbell Flyes',
+            force='push',
+            level='intermediate',
+            mechanic='isolation',
+            equipment='dumbbell',
+            category='strength',
+            primary_muscles=['chest'],
+            secondary_muscles=[],
+            instructions=['Lower dumbbells out'],
+        )
+        db.session.add_all([ex1, ex2])
+        db.session.flush()
+
+        ex1_dict = ex1.to_dict()
+        self.assertEqual(ex1_dict['primaryMuscles'], ['chest'])
+        self.assertNotIn('images', ex1_dict)
+        self.assertNotIn('video', ex1_dict)
+
+        # Insert out of order (2 then 1) to verify exercise_order sorting
+        entry2 = WorkoutPlanDetailEx(
+            detail_id=detail.id,
+            exercise_id=ex2.id,
+            exercise_order=2,
+            sets=3,
+            reps='12-15',
+            weight_kg=14.0,
+        )
+        entry1 = WorkoutPlanDetailEx(
+            detail_id=detail.id,
+            exercise_id=ex1.id,
+            exercise_order=1,
+            sets=4,
+            reps=8,
+            weight_kg=80.5,
+        )
+        db.session.add_all([entry2, entry1])
+        db.session.commit()
+        db.session.refresh(detail)
+
+        self.assertEqual([item.exercise_order for item in detail.exercises], [1, 2])
+
+        detail_dict = detail.to_dict()
+        self.assertEqual(len(detail_dict['exercises']), 2)
+        first_ex = detail_dict['exercises'][0]
+        second_ex = detail_dict['exercises'][1]
+
+        self.assertEqual(first_ex['exerciseOrder'], 1)
+        self.assertEqual(first_ex['sets'], 4)
+        self.assertEqual(first_ex['reps'], '8')
+        self.assertEqual(first_ex['weightKg'], 80.5)
+        self.assertEqual(first_ex['exercise']['slug'], 'barbell-bench-press')
+
+        self.assertEqual(second_ex['exerciseOrder'], 2)
+        self.assertEqual(second_ex['sets'], 3)
+        self.assertEqual(second_ex['reps'], '12-15')
+        self.assertEqual(second_ex['weightKg'], 14.0)
+        self.assertEqual(second_ex['exercise']['slug'], 'dumbbell-flyes')
+
+        detail_id = detail.id
+        db.session.delete(detail)
+        db.session.commit()
+
+        self.assertEqual(WorkoutPlanDetailEx.query.filter_by(detail_id=detail_id).count(), 0)
+        self.assertEqual(
+            Exercise.query.filter(Exercise.slug.in_(['barbell-bench-press', 'dumbbell-flyes'])).count(),
+            2,
+        )
+
+    def test_workout_log_details_from_plan_detail_and_customization(self):
+        user = User(email='logdetail@shwi.com', name='Log Detail Tester')
+        user.set_password('Pass123')
+        db.session.add(user)
+        db.session.commit()
+
+        plan = WorkoutPlan(user_id=user.id, name='PPL Custom', priority=1, length=1)
+        db.session.add(plan)
+        db.session.flush()
+
+        detail = WorkoutPlanDetail(plan_id=plan.id, day_order=1, title='PUSH')
+        db.session.add(detail)
+        db.session.flush()
+
+        ex1 = Exercise(slug='bench-press-log', name='Bench Press', category='strength')
+        ex2 = Exercise(slug='db-fly-log', name='Dumbbell Fly', category='strength')
+        ex3 = Exercise(slug='tricep-pushdown-log', name='Tricep Pushdown', category='strength')
+        db.session.add_all([ex1, ex2, ex3])
+        db.session.flush()
+
+        plan_ex1 = WorkoutPlanDetailEx(
+            detail_id=detail.id,
+            exercise_id=ex1.id,
+            exercise_order=1,
+            sets=4,
+            reps='8',
+            weight_kg=80.0,
+        )
+        plan_ex2 = WorkoutPlanDetailEx(
+            detail_id=detail.id,
+            exercise_id=ex2.id,
+            exercise_order=2,
+            sets=3,
+            reps='12',
+            weight_kg=14.0,
+        )
+        db.session.add_all([plan_ex1, plan_ex2])
+        db.session.commit()
+
+        log = WorkoutLog(
+            user_id=user.id,
+            plan_detail_id=detail.id,
+            workout_name='Push Hôm Nay',
+            duration_minutes=55,
+        )
+        log.populate_from_plan_detail(detail)
+        db.session.add(log)
+        db.session.commit()
+
+        self.assertEqual(len(log.details), 2)
+
+        # Tùy chỉnh buổi tập thực tế: tăng tạ bài 1, bỏ bài 2, thêm bài 3 ad-hoc
+        entry1 = log.details[0]
+        entry2 = log.details[1]
+        entry1.weight_kg = 85.0
+        entry1.reps = '8,8,7,6'
+        entry1.note = 'Tăng tạ'
+        log.details.remove(entry2)
+        log.details.append(WorkoutLogDetail(
+            exercise_id=ex3.id,
+            exercise_order=2,
+            sets=3,
+            reps='15',
+            weight_kg=10.0,
+        ))
+        db.session.commit()
+        db.session.refresh(log)
+        db.session.refresh(detail)
+
+        # Template WorkoutPlanDetail không bị thay đổi
+        self.assertEqual(len(detail.exercises), 2)
+        self.assertEqual(detail.exercises[0].weight_kg, 80.0)
+        self.assertEqual(detail.exercises[0].reps, '8')
+
+        # Buổi tập thực tế phản ánh phần tùy chỉnh theo đúng thứ tự
+        log_details = log.to_dict()['details']
+        self.assertEqual(len(log_details), 2)
+        self.assertEqual([d['exerciseOrder'] for d in log_details], [1, 2])
+        self.assertEqual(log_details[0]['planDetailExId'], plan_ex1.id)
+        self.assertEqual(log_details[0]['weightKg'], 85.0)
+        self.assertEqual(log_details[0]['reps'], '8,8,7,6')
+        self.assertEqual(log_details[0]['note'], 'Tăng tạ')
+        self.assertIsNone(log_details[1]['planDetailExId'])
+        self.assertEqual(log_details[1]['exerciseId'], ex3.id)
+        self.assertEqual(log_details[1]['weightKg'], 10.0)
+
+        # Xóa WorkoutPlanDetail vẫn giữ lịch sử buổi tập thực tế với plan_detail_id/plan_detail_ex_id = None
+        log_id = log.id
+        db.session.delete(detail)
+        db.session.commit()
+
+        preserved_log = db.session.get(WorkoutLog, log_id)
+        self.assertIsNotNone(preserved_log)
+        self.assertIsNone(preserved_log.plan_detail_id)
+        self.assertEqual(len(preserved_log.details), 2)
+        self.assertTrue(all(item.plan_detail_ex_id is None for item in preserved_log.details))
+
+        # Xóa WorkoutLog sẽ xóa cascade các WorkoutLogDetail nhưng giữ lại Exercise gốc
+        db.session.delete(preserved_log)
+        db.session.commit()
+        self.assertEqual(WorkoutLogDetail.query.filter_by(workout_log_id=log_id).count(), 0)
+        self.assertEqual(
+            Exercise.query.filter(
+                Exercise.slug.in_(['bench-press-log', 'db-fly-log', 'tricep-pushdown-log'])
+            ).count(),
+            3,
+        )
 
     def test_meal_log_nutrition_aggregation(self):
         user = User(email='nutrition@shwi.com', name='Nutrition Tester')

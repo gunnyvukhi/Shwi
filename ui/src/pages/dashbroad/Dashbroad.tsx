@@ -2,32 +2,35 @@ import './Dashbroad.css';
 import Header from '../../components/layout/Header';
 import MobileNav from '../../components/layout/MobileNav';
 import { getThemeStyles } from '../../config/theme';
-import FullBodyMuscles from '../../components/ui/FullBodyMuscles/FullBodyMuscles';
+import FullBodyMuscles from '../../components/ui/other/FullBodyMuscles/FullBodyMuscles';
 import { useLanguage } from '../../context/LanguageContext';
 import MovementCard from '../../components/ui/card/MovementCard';
 import SleepCard from '../../components/ui/card/SleepCard';
 import HeartRateCard from '../../components/ui/card/HeartRateCard';
 import NutritionMiniCard from '../../components/ui/card/NutritionMiniCard';
-import ActivityChart from '../../components/ui/chart/ActivityChart';
+import PRChart from '../../components/ui/chart/PRChart';
 import WeightCard from '../../components/ui/card/WeightCard';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useThemeStore } from '../../store/useThemeStore';
 
 export default function Dashboard() {
-    const { t, language } = useLanguage();
+    const { t } = useLanguage();
     const user = useAuthStore((state: any) => state.user);
 
-    const currentDate = language === 'vi'
-        ? new Date().toLocaleDateString('vi-VN', { weekday: 'long', day: 'numeric', month: 'long' }).replace('tháng', 'Tháng')
-        : new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+    const dateLocale = t('dashbroad.dateLocale') || 'vi-VN';
+    const currentDate = new Intl.DateTimeFormat(dateLocale, {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long'
+    }).format(new Date()).replace('tháng', 'Tháng');
 
     // Greeting helper
     const getGreeting = () => {
         const hour = new Date().getHours();
-        if (hour >= 5 && hour < 12) return t('dashboard.greetingMorning');
-        if (hour >= 12 && hour < 17) return t('dashboard.greetingAfternoon');
-        if (hour >= 17 && hour < 22) return t('dashboard.greetingEvening');
-        return t('dashboard.greetingNight');
+        if (hour >= 5 && hour < 12) return t('dashbroad.greetingMorning');
+        if (hour >= 12 && hour < 17) return t('dashbroad.greetingAfternoon');
+        if (hour >= 17 && hour < 22) return t('dashbroad.greetingEvening');
+        return t('dashbroad.greetingNight');
     };
     const greetingText = getGreeting();
     const displayName = user?.profile?.name?.split(' ').pop() || '';
@@ -74,8 +77,8 @@ export default function Dashboard() {
                 <div className="main-grid">
                     <div className="charts-col">
 
-                        {/* Activity Chart */}
-                        <ActivityChart />
+                        {/* PR Strength Chart */}
+                        <PRChart />
 
                         {/* Weight Progress Card */}
                         <WeightCard />
@@ -86,7 +89,7 @@ export default function Dashboard() {
                     <div className="card-panel body-schema-panel">
                         <div className="card-header" style={{ width: '100%', justifyContent: 'center', textAlign: 'center', marginBottom: '1rem' }}>
                             <h2 className="card-title" style={{ textAlign: 'center' }}>
-                                {t('dashboard.bodyConditionTitle')} <span className="text-primary">{t('dashboard.bodyConditionHighlight')}</span>
+                                {t('dashbroad.bodyConditionTitle')} <span className="text-primary">{t('dashbroad.bodyConditionHighlight')}</span>
                             </h2>
                         </div>
                         <FullBodyMuscles />

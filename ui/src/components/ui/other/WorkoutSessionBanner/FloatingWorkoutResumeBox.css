@@ -1,0 +1,152 @@
+/* Floating Workout Session Resume Box (Bottom-Right) */
+
+.floating-workout-resume-box {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    z-index: 9500;
+    width: min(330px, calc(100vw - 32px));
+    background: var(--bg-card-solid);
+    border: 1.5px solid var(--primary);
+    border-radius: 16px;
+    padding: 12px 14px;
+    box-shadow: var(--card-shadow, 0 12px 28px rgba(0, 0, 0, 0.45));
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    color: var(--text-main);
+}
+
+@media (max-width: 767px) {
+    .floating-workout-resume-box {
+        right: 12px;
+        left: 12px;
+        width: auto;
+        bottom: calc(5.25rem + env(safe-area-inset-bottom));
+    }
+}
+
+.floating-resume-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.floating-resume-info {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.floating-status-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 999px;
+    background: var(--accent-emerald);
+    flex-shrink: 0;
+    animation: floating-pulse 1.8s infinite;
+}
+
+.floating-status-dot.is-preview {
+    background: var(--primary);
+}
+
+@keyframes floating-pulse {
+    0% {
+        opacity: 1;
+        transform: scale(1);
+    }
+    50% {
+        opacity: 0.45;
+        transform: scale(0.82);
+    }
+    100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+.floating-resume-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.floating-resume-title {
+    font-size: 0.875rem;
+    font-weight: 800;
+    color: var(--text-main);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.floating-resume-meta {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-variant-numeric: tabular-nums;
+}
+
+.floating-rest-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--primary-tint);
+    border: 1px solid var(--primary-border);
+    color: var(--primary);
+    font-weight: 700;
+}
+
+.theme-light .floating-rest-pill {
+    color: var(--primary-hover);
+}
+
+.btn-floating-resume-cta {
+    width: 100%;
+    height: 36px;
+    padding: 0 12px;
+    border-radius: 10px;
+    border: 1px solid var(--primary);
+    background: var(--primary);
+    color: var(--on-primary);
+    font-family: inherit;
+    font-size: 0.8125rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+    transition: filter var(--transition-fast), transform var(--transition-fast);
+}
+
+.btn-floating-resume-cta:hover {
+    filter: brightness(1.06);
+}
+
+.btn-floating-resume-cta:active {
+    transform: scale(0.98);
+}
+
+.btn-floating-resume-cta:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .floating-status-dot,
+    .btn-floating-resume-cta {
+        animation: none;
+        transition: none;
+    }
+}

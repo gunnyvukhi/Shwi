@@ -8,6 +8,8 @@ import { LanguageProvider } from '../context/LanguageContext';
 import Home from '../pages/home/Home';
 import Login from '../pages/login/Login';
 import Dashboard from '../pages/dashbroad/Dashbroad';
+import Workouts from '../pages/workouts/Workouts';
+import WorkoutSession from '../pages/workoutSession/WorkoutSession';
 import Profile from '../pages/profile/Profile';
 import ForgotPassword from '../pages/forgotpassword/ForgotPassword';
 import ResetPassword from '../pages/resetpassword/ResetPassword';
@@ -61,6 +63,14 @@ export const router = createBrowserRouter([
           {
             path: PATHS.DASHBOARD,
             element: <Dashboard />,
+          },
+          {
+            path: PATHS.WORKOUTS,
+            element: <Workouts />,
+          },
+          {
+            path: PATHS.WORKOUT_SESSION,
+            element: <WorkoutSession />,
           },
           {
             path: PATHS.PROFILE,

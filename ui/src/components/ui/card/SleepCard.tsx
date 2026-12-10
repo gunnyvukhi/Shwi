@@ -101,7 +101,7 @@ export default function SleepCard({
                 </div>
 
                 <div className="sleep-efficiency-pill">
-                    <Sparkles size={13} style={{ color: '#818cf8' }} />
+                    <Sparkles size={13} style={{ color: 'var(--accent-indigo)' }} aria-hidden="true" />
                     <span>
                         {t('dashboard.sleepEfficiencyLabel', { val: `${efficiency}` })}
                     </span>

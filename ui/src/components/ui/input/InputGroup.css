@@ -7,22 +7,23 @@
 .input-label {
   font-size: 0.8rem;
   text-transform: uppercase;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.08em;
   font-weight: 600;
 }
 
 .text-input {
   width: 100%;
-  padding: 0.75rem 1rem;
-  border-radius: 0.5rem;
+  padding: 0.78rem 1rem;
+  border-radius: 0.625rem;
   outline: none;
-  transition: all 0.2s;
-  border: 1.5px solid rgba(0,0,0,0.1);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
   font-size: 0.95rem;
 }
 
 .text-input:focus {
   border-color: #38bdf8;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
 }
 
 .input-wrap {
