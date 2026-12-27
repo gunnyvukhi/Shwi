@@ -26,8 +26,8 @@
 
 .movement-card:hover {
     background-color: var(--bg-card-solid);
-    border-color: var(--primary-border);
-    box-shadow: var(--card-shadow), 0 0 0 1px var(--accent-glow), 0 8px 28px -6px var(--accent-glow);
+    border-color: var(--border-strong);
+    box-shadow: var(--card-shadow-hover, var(--card-shadow));
 }
 
 .movement-header {
@@ -127,7 +127,7 @@
 .movement-ring-text {
     font-size: 0.6875rem;
     font-weight: 700;
-    color: var(--primary);
+    color: var(--text-main);
 }
 
 .movement-metric-details {
@@ -146,6 +146,7 @@
 
 .movement-metric-value {
     font-family: var(--font-display);
+    font-variant-numeric: tabular-nums;
     font-size: 1.65rem;
     font-weight: 800;
     letter-spacing: -0.02em;
@@ -191,18 +192,21 @@
 .movement-hour-bar {
     width: 100%;
     border-radius: 0.125rem;
-    background: linear-gradient(180deg, rgba(56, 189, 248, 0.55) 0%, rgba(56, 189, 248, 0.25) 100%);
-    transition: background var(--transition-fast), box-shadow var(--transition-fast);
+    background: var(--border-strong);
+    opacity: 0.48;
+    transition: background var(--transition-fast), opacity var(--transition-fast), box-shadow var(--transition-fast);
 }
 
 .theme-light .movement-hour-bar {
-    background: linear-gradient(180deg, rgba(2, 132, 199, 0.55) 0%, rgba(2, 132, 199, 0.22) 100%);
+    background: var(--border-strong);
+    opacity: 0.42;
 }
 
 .movement-hour-col:hover .movement-hour-bar,
 .movement-hour-col.hovered .movement-hour-bar {
-    background: linear-gradient(180deg, var(--primary) 0%, var(--primary-hover) 100%);
-    box-shadow: 0 0 8px var(--accent-glow);
+    background: var(--primary);
+    opacity: 1;
+    box-shadow: none;
 }
 
 .movement-hour-labels {
@@ -220,7 +224,7 @@
 }
 
 .movement-hour-label.active {
-    color: var(--primary);
+    color: var(--text-main);
     font-weight: 700;
 }
 
@@ -234,7 +238,7 @@
     border: 1px solid var(--border-color);
     border-radius: var(--radius-sm, 0.5rem);
     padding: 0.5rem 0.75rem;
-    box-shadow: var(--card-shadow), 0 8px 24px rgba(0, 0, 0, 0.25);
+    box-shadow: var(--popover-shadow, var(--card-shadow));
     white-space: nowrap;
     animation: tooltipFadeIn 0.15s ease-out;
 }
@@ -247,7 +251,7 @@
 .movement-hour-tooltip-time {
     font-size: 0.75rem;
     font-weight: 700;
-    color: var(--primary);
+    color: var(--text-main);
     margin-bottom: 4px;
     border-bottom: 1px solid var(--border-color);
     padding-bottom: 3px;
@@ -281,7 +285,7 @@
 }
 
 .movement-hour-tooltip-row .highlight-time {
-    color: var(--accent-indigo);
+    color: var(--text-main);
 }
 
 /* Active time flame icon */
@@ -289,16 +293,23 @@
     width: 3rem;
     height: 3rem;
     border-radius: var(--radius-md, 0.75rem);
-    background-color: var(--accent-orange-bg);
-    border: 1px solid var(--accent-orange-border);
+    background-color: var(--bg-hover);
+    border: 1px solid var(--border-strong);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 2px 6px rgba(0, 0, 0, 0.22);
     display: flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
 }
 
+.theme-light .movement-active-icon-wrapper {
+    background-color: var(--bg-card-solid);
+    border-color: var(--border-strong);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
 .movement-flame-icon {
-    color: var(--accent-orange);
+    color: var(--text-main);
 }
 
 /* Zone breakdown */
@@ -328,7 +339,7 @@
     flex: 1;
     height: 0.375rem;
     border-radius: 9999px;
-    background-color: var(--border-color);
+    background-color: var(--track-bg, var(--border-color));
     overflow: hidden;
 }
 
@@ -338,20 +349,21 @@
 }
 
 .movement-zone-peak {
-    background-color: var(--accent-rose);
+    background-color: var(--primary);
 }
 
 .movement-zone-cardio {
-    background-color: var(--accent-orange);
+    background-color: var(--text-muted);
 }
 
 .movement-zone-fatburn {
-    background-color: var(--accent-amber);
+    background-color: var(--border-strong);
 }
 
 .movement-zone-pct {
     font-size: 0.6875rem;
     font-weight: 600;
+    font-variant-numeric: tabular-nums;
     color: var(--text-muted);
     width: 2rem;
     text-align: right;
@@ -389,16 +401,23 @@
     width: 1.75rem;
     height: 1.75rem;
     border-radius: 0.5rem;
-    background-color: var(--accent-indigo-bg);
-    border: 1px solid var(--accent-indigo-border);
+    background-color: var(--bg-hover);
+    border: 1px solid var(--border-strong);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 2px 6px rgba(0, 0, 0, 0.22);
     display: flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
 }
 
+.theme-light .movement-gym-icon-wrapper {
+    background-color: var(--bg-card-solid);
+    border-color: var(--border-strong);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
 .movement-dumbbell-icon {
-    color: var(--accent-indigo);
+    color: var(--text-main);
 }
 
 .movement-gym-titles {
@@ -427,14 +446,58 @@
     }
 }
 
+.movement-gym-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    flex-shrink: 0;
+}
+
 .movement-gym-badge {
     font-size: 0.6875rem;
     font-weight: 600;
-    color: var(--accent-indigo);
-    background-color: var(--accent-indigo-bg);
-    border: 1px solid var(--accent-indigo-border);
+    color: var(--text-muted);
+    background-color: var(--bg-depth-1, var(--bg-card-solid));
+    border: 1px solid var(--border-color);
     padding: 0.25rem 0.65rem;
     border-radius: var(--radius-pill, 9999px);
+}
+
+.movement-planner-btn {
+    width: 1.625rem;
+    height: 1.625rem;
+    border-radius: var(--radius-pill, 9999px);
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-depth-1, var(--bg-card-solid));
+    color: var(--text-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast), transform var(--transition-fast);
+}
+
+.movement-planner-btn:hover {
+    background-color: var(--bg-hover);
+    border-color: var(--border-strong);
+    color: var(--text-main);
+    transform: translateY(-1px);
+}
+
+.movement-planner-btn:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .movement-planner-btn {
+        transition: none;
+    }
+
+    .movement-planner-btn:hover {
+        transform: none;
+    }
 }
 
 .movement-gym-chart-container {

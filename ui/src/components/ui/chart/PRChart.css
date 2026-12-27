@@ -60,7 +60,7 @@
 }
 
 .prc-title-accent {
-    color: var(--primary);
+    color: var(--text-main);
 }
 
 /* ── Subtitle ───────────────────────────────────────────────────────────── */
@@ -85,9 +85,9 @@
     display: inline-flex;
     align-items: center;
     font-weight: 700;
-    color: var(--primary);
-    background: var(--primary-tint);
-    border: 1px solid var(--primary-border);
+    color: var(--text-main);
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-color);
     border-radius: var(--radius-pill, 9999px);
     padding: 0.15rem 0.65rem;
     font-size: 0.8rem;
@@ -95,7 +95,7 @@
 }
 
 .prc-pr-delta {
-    color: var(--accent-emerald);
+    color: var(--primary);
     font-size: 0.75rem;
     font-weight: 700;
 }
@@ -136,14 +136,20 @@
     letter-spacing: 0.01em;
 }
 
-.prc-seg-btn:hover {
+.prc-seg-btn:hover:not(.prc-seg-btn--active) {
     color: var(--text-main);
+    background-color: var(--bg-hover);
 }
 
 .prc-seg-btn--active {
-    background-color: var(--primary-tint);
-    color: var(--primary);
-    border-color: var(--primary-border);
+    background-color: var(--bg-card-solid);
+    color: var(--text-main);
+    border-color: var(--border-strong);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+.theme-light .prc-seg-btn--active {
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
 }
 
 /* ── Chart Wrapper ──────────────────────────────────────────────────────── */
@@ -151,6 +157,26 @@
 .prc-chart-wrap {
     height: 16rem;
     width: 100%;
+}
+
+.prc-empty-state {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+    border-radius: var(--radius-md, 0.75rem);
+    border: 1px dashed var(--border-color);
+    background-color: var(--bg-elevated);
+    color: var(--text-muted);
+    font-size: 0.875rem;
+    text-align: center;
+    padding: var(--space-4, 1rem);
+}
+
+.prc-empty-state p {
+    margin: 0;
 }
 
 @media (max-width: 639px) {
@@ -163,10 +189,10 @@
 
 .prc-tooltip {
     background: var(--bg-card-solid);
-    border: 1px solid var(--primary-border);
+    border: 1px solid var(--border-color);
     border-radius: var(--radius-md, 0.75rem);
     padding: 0.55rem 0.85rem;
-    box-shadow: var(--card-shadow), 0 8px 24px rgba(0, 0, 0, 0.25);
+    box-shadow: var(--popover-shadow, var(--card-shadow));
     min-width: 9rem;
 }
 
@@ -204,9 +230,9 @@
     display: inline-flex;
     align-items: center;
     font-size: 0.72rem;
-    color: var(--accent-emerald);
-    background: var(--accent-emerald-bg);
-    border: 1px solid var(--accent-emerald-border);
+    color: var(--primary);
+    background: var(--primary-tint);
+    border: 1px solid var(--primary-border);
     border-radius: var(--radius-pill, 9999px);
     padding: 0.15rem 0.55rem;
     margin: 0;

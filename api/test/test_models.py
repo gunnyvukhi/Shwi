@@ -1,5 +1,5 @@
 import unittest
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from flask import Flask
 
 from models import (
@@ -8,21 +8,25 @@ from models import (
     WorkoutPlanDetailEx, WorkoutLog, WorkoutLogDetail, MealLog
 )
 
+try:
+    from test.mysql_test_helper import get_mysql_test_uri, setup_mysql_test_db, teardown_mysql_test_db
+except ImportError:
+    from mysql_test_helper import get_mysql_test_uri, setup_mysql_test_db, teardown_mysql_test_db
+
 class TestModels(unittest.TestCase):
     def setUp(self):
         self.app = Flask(__name__)
-        self.app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///:memory:'
+        self.app.config['SQLALCHEMY_DATABASE_URI'] = get_mysql_test_uri()
         self.app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
         self.app.config['SECRET_KEY'] = 'test-secret-key'
         db.init_app(self.app)
 
         self.ctx = self.app.app_context()
         self.ctx.push()
-        db.create_all()
+        setup_mysql_test_db(db)
 
     def tearDown(self):
-        db.session.remove()
-        db.drop_all()
+        teardown_mysql_test_db(db)
         self.ctx.pop()
 
     def test_user_password_and_info(self):
@@ -123,7 +127,6 @@ class TestModels(unittest.TestCase):
             deep_sleep_minutes=90,
             rem_sleep_minutes=100,
             light_sleep_minutes=210,
-            time_label='Today',
             sleep_date=now
         )
         db.session.add(s_log)
@@ -181,6 +184,78 @@ class TestModels(unittest.TestCase):
         week_logs = user.get_this_week_workout_logs()
         self.assertIsInstance(week_logs, dict)
         self.assertGreaterEqual(len(week_logs), 1)
+
+    def test_workout_plan_active_and_log_status_filtering(self):
+        user = User(email='statusfilter@shwi.com', name='Status Tester')
+        user.set_password('Pass123')
+        db.session.add(user)
+        db.session.commit()
+
+        today = datetime.now(timezone.utc).date()
+        monday = today - timedelta(days=today.weekday())
+
+        plan = WorkoutPlan(
+            user_id=user.id,
+            name='Active PPL',
+            priority=1,
+            length=2,
+            is_active=True,
+            activated_at=monday,
+        )
+        db.session.add(plan)
+        db.session.flush()
+
+        detail = WorkoutPlanDetail(plan_id=plan.id, day_order=1, title='Push', day_type='WORKOUT')
+        db.session.add(detail)
+        db.session.flush()
+
+        plan_dict = plan.to_dict()
+        self.assertTrue(plan_dict['isActive'])
+        self.assertEqual(plan_dict['activatedAt'], monday.isoformat())
+
+        completed_log = WorkoutLog(
+            user_id=user.id,
+            plan_detail_id=detail.id,
+            workout_date=monday,
+            workout_name='Completed Push',
+            duration_minutes=50,
+            status='COMPLETED',
+            is_customized=False,
+        )
+        planned_log = WorkoutLog(
+            user_id=user.id,
+            plan_detail_id=detail.id,
+            workout_date=today,
+            workout_name='Planned Push',
+            duration_minutes=45,
+            status='PLANNED',
+            is_customized=True,
+        )
+        rest_log = WorkoutLog(
+            user_id=user.id,
+            workout_date=today,
+            workout_name='Rest Day',
+            duration_minutes=0,
+            status='REST',
+            is_customized=True,
+        )
+        db.session.add_all([completed_log, planned_log, rest_log])
+        db.session.commit()
+
+        self.assertEqual(completed_log.to_dict()['status'], 'COMPLETED')
+        self.assertFalse(completed_log.to_dict()['isCustomized'])
+        self.assertEqual(completed_log.to_dict()['dayOrder'], 1)
+        self.assertEqual(planned_log.to_dict()['status'], 'PLANNED')
+        self.assertTrue(planned_log.to_dict()['isCustomized'])
+        self.assertEqual(rest_log.to_dict()['status'], 'REST')
+
+        week_logs = user.get_this_week_workout_logs()
+        monday_name = monday.strftime('%A')
+        self.assertIn(monday_name, week_logs)
+        self.assertEqual(week_logs[monday_name]['name'], 'Completed Push')
+        for day_summary in week_logs.values():
+            self.assertNotIn('Planned Push', day_summary['name'])
+            self.assertNotIn('Rest Day', day_summary['name'])
 
     def test_workout_plan_details_ordering_and_cascade(self):
         user = User(email='plandetail@shwi.com', name='Plan Detail Tester')
@@ -458,10 +533,39 @@ class TestModels(unittest.TestCase):
         full_data = user.get_full_data()
         expected_keys = {
             'profile', 'metrics',
-            'sleep', 'steps', 'workoutLogs', 'nutrition', 'weightHistory'
+            'sleep', 'steps', 'movement', 'workoutLogs', 'nutrition', 'weightHistory'
         }
         self.assertTrue(expected_keys.issubset(set(full_data.keys())))
         self.assertNotIn('activityDataDay', full_data)  # ActivityLog completely removed
+
+    def test_movement_summary_calculation(self):
+        user = User(email='movement@shwi.com', name='Movement Tester')
+        user.set_password('Pass123')
+        db.session.add(user)
+        db.session.commit()
+
+        idle_movement = user.get_today_movement_summary()
+        self.assertEqual(idle_movement['estimatedCaloriesBurnt'], 0)
+        self.assertEqual([z['pct'] for z in idle_movement['hrZones']], [0, 0, 0])
+
+        today = datetime.now(timezone.utc).date()
+        ex = Exercise(slug='move-squat', name='Barbell Squat', category='strength', mechanic='compound')
+        db.session.add(ex)
+        db.session.add(BodyConditionLog(user_id=user.id, weight=75.0, height=175.0, date=today))
+        db.session.add(StepLog(user_id=user.id, date=today, time_label='9AM', steps=3200, distance_km=2.4, time_walked_minutes=30))
+        w = WorkoutLog(user_id=user.id, workout_date=today, workout_name='Leg Day', duration_minutes=60, status='COMPLETED')
+        w.details.append(WorkoutLogDetail(exercise=ex, exercise_order=1, sets=4, reps='8', weight_kg=100.0))
+        db.session.add(w)
+        db.session.commit()
+
+        active_movement = user.get_today_movement_summary()
+        self.assertGreater(active_movement['stepsCalories'], 0)
+        self.assertGreater(active_movement['workoutCalories'], 0)
+        self.assertEqual(
+            active_movement['estimatedCaloriesBurnt'],
+            active_movement['stepsCalories'] + active_movement['workoutCalories'],
+        )
+        self.assertEqual(sum(z['pct'] for z in active_movement['hrZones']), 100)
 
 if __name__ == '__main__':
     unittest.main()

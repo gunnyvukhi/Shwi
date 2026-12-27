@@ -7,52 +7,55 @@ export interface StatusBoxProps {
     style?: React.CSSProperties;
 }
 
+/**
+ * Hiển thị thanh trạng thái gồm 3 vạch màu và nhãn đánh giá mức độ (ví dụ: Kém, Trung bình, Rất tốt).
+ * - Input: `status` (mức đánh giá từ 1 đến 3), `titleLst` (danh sách nhãn theo mức) và `style` tùy chỉnh.
+ * - Output: Giao diện thanh trạng thái kèm nhãn chữ tương ứng.
+ */
 const StatusBox: React.FC<StatusBoxProps> = ({
     status = 2,
-    titleLst = ["Kém", "Trung bình", "Rất tốt"],
-    style = {}
+    titleLst = ['Kém', 'Trung bình', 'Rất tốt'],
+    style = {},
 }) => {
-    // Đỏ là yếu (index 0), xanh dương là trung bình (index 1), xanh lá là tốt (index 2)
-    const colorLst = ["#f43f5e", "#38bdf8", "#10b981"];
+    const colorLst = [
+        'var(--danger, #fb7185)',
+        'var(--text-muted, #9b9da6)',
+        'var(--primary, #52a8d8)',
+    ];
     const index = status > 0 ? Math.min(status - 1, titleLst.length - 1) : 0;
     const title = titleLst[index] || titleLst[0] || '';
     const color = colorLst[index] || colorLst[0];
+    const titleColor = index === 0 ? 'var(--danger, #fb7185)' : 'var(--text-main)';
 
     return (
-        <div className='SelectedMuscleStatusBox' style={{ display: 'grid', gridTemplateColumns: 'auto 90px', alignItems: 'center', gap: '8px', ...style }}>
-            <div className="status-svg-wrapper" style={{ display: 'grid', gridAutoFlow: 'column', gap: '4px', alignItems: 'center', width: '152px' }}>
-                <svg xmlns="http://www.w3.org/2000/svg" width="48" height="16">
-                    <g>
-                        <title>{title}</title>
-                        <path id="svg_1" d="m0.51628,57.65822l1.52604,0l0,0c0.19992,0 0.36198,1.62296 0.36198,3.62499c0,2.00203 -0.16206,3.62499 -0.36198,3.62499l-1.52604,0l0,0c-0.19991,0 -0.36198,-1.62296 -0.36198,-3.62499c0,-2.00203 0.16206,-3.62499 0.36198,-3.62499z" fill={status > 0 ? color : "#95a5a6"} />
-                        <path id="svg_2" d="m5.44974,64.87195l12.88653,0l0,0c1.68817,0 3.0567,1.45507 3.0567,3.24999c0,1.79492 -1.36853,3.24999 -3.0567,3.24999l-12.88653,0l0,0c-1.68817,0 -3.0567,-1.45507 -3.0567,-3.24999c0,-1.79492 1.36853,-3.24999 3.0567,-3.24999z" fill={status > 0 ? color : "#95a5a6"} />
-                        <path id="svg_3" d="m17.80646,78.9014l1.01059,0l0,0c0.13239,0 0.23971,0.1139 0.23971,0.2544c0,0.1405 -0.10732,0.2544 -0.23971,0.2544l-1.01059,0l0,0c-0.13239,0 -0.23971,-0.1139 -0.23971,-0.2544c0,-0.1405 0.10732,-0.2544 0.23971,-0.2544z" fill={status > 0 ? color : "#95a5a6"} />
-                        <path id="svg_4" d="m7.76681,0.12504l32.21633,0l0,0c4.22043,0 7.64176,3.46978 7.64176,7.74998c0,4.28019 -3.42133,7.74997 -7.64176,7.74997l-32.21633,0l0,0c-4.22043,0 -7.64176,-3.46978 -7.64176,-7.74997c0,-4.2802 3.42133,-7.74998 7.64176,-7.74998z" fill={status > 0 ? color : "#95a5a6"} />
-                    </g>
-                </svg>
-
-                <svg xmlns="http://www.w3.org/2000/svg" width="48" height="16">
-                    <g>
-                        <title>{title}</title>
-                        <path id="svg_1" d="m0.51628,57.65822l1.52604,0l0,0c0.19992,0 0.36198,1.62296 0.36198,3.62499c0,2.00203 -0.16206,3.62499 -0.36198,3.62499l-1.52604,0l0,0c-0.19991,0 -0.36198,-1.62296 -0.36198,-3.62499c0,-2.00203 0.16206,-3.62499 0.36198,-3.62499z" fill={status > 1 ? color : "#95a5a6"} />
-                        <path id="svg_2" d="m5.44974,64.87195l12.88653,0l0,0c1.68817,0 3.0567,1.45507 3.0567,3.24999c0,1.79492 -1.36853,3.24999 -3.0567,3.24999l-12.88653,0l0,0c-1.68817,0 -3.0567,-1.45507 -3.0567,-3.24999c0,-1.79492 1.36853,-3.24999 3.0567,-3.24999z" fill={status > 1 ? color : "#95a5a6"} />
-                        <path id="svg_3" d="m17.80646,78.9014l1.01059,0l0,0c0.13239,0 0.23971,0.1139 0.23971,0.2544c0,0.1405 -0.10732,0.2544 -0.23971,0.2544l-1.01059,0l0,0c-0.13239,0 -0.23971,-0.1139 -0.23971,-0.2544c0,-0.1405 0.10732,-0.2544 0.23971,-0.2544z" fill={status > 1 ? color : "#95a5a6"} />
-                        <path id="svg_4" d="m7.76681,0.12504l32.21633,0l0,0c4.22043,0 7.64176,3.46978 7.64176,7.74998c0,4.28019 -3.42133,7.74997 -7.64176,7.74997l-32.21633,0l0,0c-4.22043,0 -7.64176,-3.46978 -7.64176,-7.74997c0,-4.2802 3.42133,-7.74998 7.64176,-7.74998z" fill={status > 1 ? color : "#95a5a6"} />
-                    </g>
-                </svg>
-
-                <svg xmlns="http://www.w3.org/2000/svg" width="48" height="16">
-                    <g>
-                        <title>{title}</title>
-                        <path id="svg_1" d="m0.51628,57.65822l1.52604,0l0,0c0.19992,0 0.36198,1.62296 0.36198,3.62499c0,2.00203 -0.16206,3.62499 -0.36198,3.62499l-1.52604,0l0,0c-0.19991,0 -0.36198,-1.62296 -0.36198,-3.62499c0,-2.00203 0.16206,-3.62499 0.36198,-3.62499z" fill={status > 2 ? color : "#95a5a6"} />
-                        <path id="svg_2" d="m5.44974,64.87195l12.88653,0l0,0c1.68817,0 3.0567,1.45507 3.0567,3.24999c0,1.79492 -1.36853,3.24999 -3.0567,3.24999l-12.88653,0l0,0c-1.68817,0 -3.0567,-1.45507 -3.0567,-3.24999c0,-1.79492 1.36853,-3.24999 3.0567,-3.24999z" fill={status > 2 ? color : "#95a5a6"} />
-                        <path id="svg_3" d="m17.80646,78.9014l1.01059,0l0,0c0.13239,0 0.23971,0.1139 0.23971,0.2544c0,0.1405 -0.10732,0.2544 -0.23971,0.2544l-1.01059,0l0,0c-0.13239,0 -0.23971,-0.1139 -0.23971,-0.2544c0,-0.1405 0.10732,-0.2544 0.23971,-0.2544z" fill={status > 2 ? color : "#95a5a6"} />
-                        <path id="svg_4" d="m7.76681,0.12504l32.21633,0l0,0c4.22043,0 7.64176,3.46978 7.64176,7.74998c0,4.28019 -3.42133,7.74997 -7.64176,7.74997l-32.21633,0l0,0c-4.22043,0 -7.64176,-3.46978 -7.64176,-7.74997c0,-4.2802 3.42133,-7.74998 7.64176,-7.74998z" fill={status > 2 ? color : "#95a5a6"} />
-                    </g>
-                </svg>
+        <div
+            className="SelectedMuscleStatusBox"
+            style={{ display: 'grid', gridTemplateColumns: 'auto 90px', alignItems: 'center', gap: '8px', ...style }}
+        >
+            <div
+                className="status-svg-wrapper"
+                title={title}
+                aria-label={title}
+                style={{ display: 'grid', gridAutoFlow: 'column', gap: '6px', alignItems: 'center', width: '152px' }}
+            >
+                {[0, 1, 2].map((segIdx) => (
+                    <span
+                        key={segIdx}
+                        style={{
+                            display: 'block',
+                            width: '44px',
+                            height: '14px',
+                            borderRadius: '9999px',
+                            backgroundColor: status > segIdx ? color : 'var(--track-bg, #95a5a6)',
+                        }}
+                    />
+                ))}
             </div>
 
-            <span className="status-box-title" style={{ color: color, fontWeight: 600, fontSize: '0.85rem', display: 'inline-block', minWidth: '85px' }}>
+            <span
+                className="status-box-title"
+                style={{ color: titleColor, fontWeight: 600, fontSize: '0.85rem', display: 'inline-block', minWidth: '85px' }}
+            >
                 {title}
             </span>
         </div>

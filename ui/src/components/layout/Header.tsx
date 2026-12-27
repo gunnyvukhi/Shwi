@@ -8,38 +8,48 @@ import {
     Settings,
     Sun,
     Moon,
-    LogOut
+    LogOut,
+    CloudOff,
+    RefreshCw
 } from 'lucide-react';
 import ShwiIcon from '../ui/icon/ShwiIcon';
 import LanguageToggle from '../ui/button/LanguageToggle';
-import { useAuthStore, useThemeStore } from '../../store';
+import { useAuthStore, useSyncQueueStore, useThemeStore } from '../../store';
 import { PATHS } from '../../routes/paths';
 import { useLanguage } from '../../context/LanguageContext';
+import { getInitials, resolveMediaUrl } from '../../utils/profileUtils';
 
 interface HeaderProps {
-    isDarkTheme?: boolean;
-    onToggleTheme?: () => void;
     activeNav?: string;
 }
 
+/**
+ * Thanh tiêu đề chính phía trên gồm điều hướng, nút đổi ngôn ngữ, giao diện sáng/tối và menu tài khoản.
+ * - Input: props chính gồm `activeNav` để đánh dấu mục đang chọn.
+ * - Output: Giao diện thanh header cố định cho màn hình lớn.
+ */
 export default function Header({
-    isDarkTheme: propIsDarkTheme,
-    onToggleTheme: propOnToggleTheme,
     activeNav = 'Dashboard'
 }: HeaderProps) {
-    const storeTheme = useThemeStore((state) => state.isDarkTheme);
-    const storeToggleTheme = useThemeStore((state) => state.toggleTheme);
-    const isDarkTheme = propIsDarkTheme !== undefined ? propIsDarkTheme : storeTheme;
-    const onToggleTheme = propOnToggleTheme || storeToggleTheme;
+    const isDarkTheme = useThemeStore((state) => state.isDarkTheme);
+    const onToggleTheme = useThemeStore((state) => state.toggleTheme);
 
     const user = useAuthStore((state) => state.user);
     const logout = useAuthStore((state) => state.logout);
+    const isOnline = useSyncQueueStore((state) => state.isOnline);
+    const pendingCount = useSyncQueueStore((state) => state.pendingCount);
+    const isSyncing = useSyncQueueStore((state) => state.isSyncing);
+    const triggerFlush = useSyncQueueStore((state) => state.triggerFlush);
 
     const navigate = useNavigate();
     const { t } = useLanguage();
 
     const [profileOpen, setProfileOpen] = useState(false);
+    const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
     const menuWrapRef = useRef<HTMLDivElement>(null);
+    const resolvedAvatarUrl = resolveMediaUrl(user?.profile.avatarUrl, 'avatar-sm');
+    const visibleAvatarUrl = resolvedAvatarUrl && resolvedAvatarUrl !== failedAvatarUrl ? resolvedAvatarUrl : null;
+    const showSyncPill = !isOnline || pendingCount > 0 || isSyncing;
 
     useEffect(() => {
         if (!profileOpen) return;
@@ -70,7 +80,7 @@ export default function Header({
     const navItems = [
         { key: 'dashboard', name: t('nav.dashboard'), path: PATHS.DASHBOARD },
         { key: 'exercise', name: t('nav.exercise'), path: PATHS.WORKOUTS },
-        { key: 'nutrition', name: t('nav.nutrition'), path: '#' },
+        { key: 'nutrition', name: t('nav.nutrition'), path: PATHS.NUTRITION },
         { key: 'profile', name: t('nav.profile'), path: PATHS.PROFILE },
     ];
 
@@ -94,9 +104,7 @@ export default function Header({
                                 aria-current={isActive ? 'page' : undefined}
                                 onClick={(e) => {
                                     e.preventDefault();
-                                    if (item.path !== '#') {
-                                        navigate(item.path);
-                                    }
+                                    navigate(item.path);
                                 }}
                             >
                                 {item.name}
@@ -106,6 +114,37 @@ export default function Header({
                 </nav>
 
                 <div className="header-actions" ref={menuWrapRef}>
+                    {showSyncPill && (
+                        <button
+                            type="button"
+                            className={`header-sync-pill ${!isOnline ? 'is-offline' : isSyncing ? 'is-syncing' : 'is-pending'}`}
+                            role="status"
+                            aria-live="polite"
+                            aria-atomic="true"
+                            onClick={() => {
+                                if (isOnline && pendingCount > 0 && !isSyncing) {
+                                    void triggerFlush();
+                                }
+                            }}
+                            disabled={!isOnline || isSyncing}
+                            title={isOnline && pendingCount > 0 ? t('nav.retrySyncTitle') : undefined}
+                        >
+                            {!isOnline ? (
+                                <CloudOff size={14} aria-hidden="true" />
+                            ) : (
+                                <RefreshCw size={14} className={isSyncing ? 'sync-spin' : ''} aria-hidden="true" />
+                            )}
+                            <span className="header-sync-text">
+                                {!isOnline
+                                    ? (pendingCount > 0
+                                        ? `${t('nav.offlineMode')} · ${pendingCount}`
+                                        : t('nav.offlineMode'))
+                                    : isSyncing
+                                      ? t('nav.syncingChanges')
+                                      : t('nav.pendingSyncCount', { count: pendingCount })}
+                            </span>
+                        </button>
+                    )}
                     <LanguageToggle />
                     <button type="button" className="icon-btn" aria-label="Messages">
                         <MessageSquare size={19} aria-hidden="true" />
@@ -133,10 +172,17 @@ export default function Header({
                         aria-expanded={profileOpen}
                         aria-haspopup="menu"
                     >
-                        <img
-                            src={user?.profile.avatarUrl || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=64&h=64"}
-                            alt="User Avatar"
-                        />
+                        {visibleAvatarUrl ? (
+                            <img
+                                src={visibleAvatarUrl}
+                                alt={user?.profile.name || 'User Avatar'}
+                                onError={() => setFailedAvatarUrl(resolvedAvatarUrl)}
+                            />
+                        ) : (
+                            <span className="avatar-btn-initials" aria-hidden="true">
+                                {getInitials(user?.profile.name)}
+                            </span>
+                        )}
                     </button>
 
                     {profileOpen && (
@@ -147,8 +193,8 @@ export default function Header({
                                 onClick={() => { setProfileOpen(false); navigate(PATHS.PROFILE); }}
                                 role="menuitem"
                             >
-                                <p className="dropdown-name">{user?.profile.name || 'Riku'}</p>
-                                <p className="dropdown-email">{user?.profile.email || 'NPC@shwi.com'}</p>
+                                <p className="dropdown-name">{user?.profile.name || t('profile.roleAthlete')}</p>
+                                {user?.profile.email && <p className="dropdown-email">{user.profile.email}</p>}
                             </button>
                             <div className="dropdown-divider"></div>
                             <button
@@ -162,7 +208,7 @@ export default function Header({
                             <button
                                 type="button"
                                 className="dropdown-item"
-                                onClick={() => setProfileOpen(false)}
+                                onClick={() => { setProfileOpen(false); navigate(`${PATHS.PROFILE}?tab=settings`); }}
                                 role="menuitem"
                             >
                                 <Settings size={16} aria-hidden="true" /> {t('nav.settings')}

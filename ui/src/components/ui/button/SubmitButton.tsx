@@ -7,6 +7,11 @@ type Props = {
   disabled?: boolean;
 };
 
+/**
+ * Nút gửi biểu mẫu chính kèm biểu tượng mũi tên bên phải.
+ * - Input: `label` (chữ hiển thị trên nút) và `disabled` (vô hiệu hóa khi đang xử lý hoặc chưa hợp lệ).
+ * - Output: Nút bấm `type="submit"` với màu chủ đạo của ứng dụng.
+ */
 const SubmitButton: React.FC<Props> = ({ label = 'Submit', disabled = false }) => {
   return (
     <button

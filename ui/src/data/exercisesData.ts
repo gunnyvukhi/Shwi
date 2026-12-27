@@ -1,7 +1,7 @@
 import type { ExerciseItem } from '../types/workout';
 
 export const EXERCISES_LIBRARY: ExerciseItem[] = [
-    // --- CHEST (NGỰC) ---
+    // --- NGỰC ---
     {
         id: 'barbell-bench-press',
         name: 'Barbell Flat Bench Press',
@@ -63,7 +63,7 @@ export const EXERCISES_LIBRARY: ExerciseItem[] = [
         weakPointBenefitsEn: 'Sculpts distinct lower chest crease and boosts raw functional push power.'
     },
 
-    // --- BACK (LƯNG) ---
+    // --- LƯNG ---
     {
         id: 'lat-pulldown',
         name: 'Lat Pulldown (Wide Grip)',
@@ -125,7 +125,7 @@ export const EXERCISES_LIBRARY: ExerciseItem[] = [
         weakPointBenefitsEn: 'Targets mid-back rhomboids and lower traps for deep muscular detail.'
     },
 
-    // --- SHOULDERS (VAI TRƯỚC / VAI SAU) ---
+    // --- VAI (VAI TRƯỚC / VAI SAU) ---
     {
         id: 'overhead-barbell-press',
         name: 'Overhead Barbell Press (OHP)',
@@ -187,7 +187,7 @@ export const EXERCISES_LIBRARY: ExerciseItem[] = [
         weakPointBenefitsEn: 'Strict isolation for neglected rear delts, balancing frontal push bias.'
     },
 
-    // --- ARMS: BICEPS & TRICEPS & FOREARMS ---
+    // --- TAY: BẮP TAY TRƯỚC, BẮP TAY SAU & CẲNG TAY ---
     {
         id: 'barbell-bicep-curl',
         name: 'Barbell Bicep Curl',
@@ -264,7 +264,7 @@ export const EXERCISES_LIBRARY: ExerciseItem[] = [
         weakPointBenefitsEn: 'Eliminates grip fatigue on heavy pulls and builds thick vascular forearms.'
     },
 
-    // --- LEGS: QUADS, HAMSTRINGS, GLUTES, CALVES ---
+    // --- CHÂN: ĐÙI TRƯỚC, ĐÙI SAU, MÔNG & BẮP CHÂN ---
     {
         id: 'barbell-back-squat',
         name: 'Barbell Back Squat',
@@ -371,7 +371,7 @@ export const EXERCISES_LIBRARY: ExerciseItem[] = [
         weakPointBenefitsEn: 'Expands lower leg width and thickness for complete calf diamond development.'
     },
 
-    // --- CORE & ABS (BỤNG) ---
+    // --- CƠ LÕI & BỤNG ---
     {
         id: 'hanging-leg-raise',
         name: 'Hanging Leg Raise',
@@ -418,7 +418,7 @@ export const EXERCISES_LIBRARY: ExerciseItem[] = [
         weakPointBenefitsEn: 'Builds core brace endurance, stabilizes lumbar spine and flattens stomach.'
     },
 
-    // --- TRAPS & LOWER BACK (CẦU VAI & LƯNG DƯỚI) ---
+    // --- CẦU VAI & LƯNG DƯỚI ---
     {
         id: 'barbell-shrugs',
         name: 'Barbell / Dumbbell Shrugs',
@@ -450,14 +450,4 @@ export const EXERCISES_LIBRARY: ExerciseItem[] = [
         weakPointBenefitsEn: 'Fortifies spinal erectors, shields against back injuries and sedentary fatigue.'
     }
 ];
-
-export function getExerciseById(id: string): ExerciseItem | undefined {
-    return EXERCISES_LIBRARY.find((e) => e.id === id);
-}
-
-export function getExercisesByMuscle(muscleKey: string): ExerciseItem[] {
-    return EXERCISES_LIBRARY.filter(
-        (e) => e.targetMuscle === muscleKey || (e.secondaryMuscles && e.secondaryMuscles.includes(muscleKey as any))
-    );
-}
 

@@ -1,13 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, Check } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import { formatDateDisplay, getTodayIso, WEEKDAY_KEYS } from './dateUtils';
 import './DatePicker.css';
 
 export interface DatePickerProps {
-    value: string; // 'YYYY-MM-DD'
+    value: string; // Ngày đang chọn dạng 'YYYY-MM-DD'
     onChange: (dateStr: string) => void;
-    max?: string; // 'YYYY-MM-DD'
-    min?: string; // 'YYYY-MM-DD'
+    max?: string; // Ngày tối đa được chọn ('YYYY-MM-DD')
+    min?: string; // Ngày tối thiểu được chọn ('YYYY-MM-DD')
     id?: string;
     name?: string;
     placeholder?: string;
@@ -16,29 +17,11 @@ export interface DatePickerProps {
     ariaLabel?: string;
 }
 
-export const getTodayStr = (): string => {
-    const now = new Date();
-    const y = now.getFullYear();
-    const m = String(now.getMonth() + 1).padStart(2, '0');
-    const d = String(now.getDate()).padStart(2, '0');
-    return `${y}-${m}-${d}`;
-};
-
-export const getYesterdayStr = (): string => {
-    const now = new Date();
-    now.setDate(now.getDate() - 1);
-    const y = now.getFullYear();
-    const m = String(now.getMonth() + 1).padStart(2, '0');
-    const d = String(now.getDate()).padStart(2, '0');
-    return `${y}-${m}-${d}`;
-};
-
-export const formatDateDisplay = (dateStr: string): string => {
-    if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return dateStr || '';
-    const [year, month, day] = dateStr.split('-');
-    return `${day}/${month}/${year}`;
-};
-
+/**
+ * Component bộ chọn ngày dạng lịch tháng bật lên khi bấm.
+ * - Input: props chính gồm `value` ('YYYY-MM-DD'), `onChange`, cùng tùy chọn `min`, `max`, `placeholder`, `disabled`, `className`, `ariaLabel`.
+ * - Output: Giao diện nút mở lịch và bảng chọn ngày theo tháng.
+ */
 export default function DatePicker({
     value,
     onChange,
@@ -56,25 +39,26 @@ export default function DatePicker({
     const [isOpen, setIsOpen] = useState(false);
     const containerRef = useRef<HTMLDivElement>(null);
 
-    // Initial year and month from value, or today
+    // Lấy năm và tháng ban đầu từ value, nếu không hợp lệ thì lấy hôm nay
     const parsedDate = value && /^\d{4}-\d{2}-\d{2}$/.test(value)
         ? new Date(value + 'T00:00:00')
         : new Date();
 
-    const [viewYear, setViewYear] = useState<number>(parsedDate.getFullYear());
-    const [viewMonth, setViewMonth] = useState<number>(parsedDate.getMonth()); // 0-indexed
+    const [viewOverride, setViewOverride] = useState<{
+        anchor: string;
+        year: number;
+        month: number;
+    } | null>(null);
+    const viewYear = viewOverride && viewOverride.anchor === value ? viewOverride.year : parsedDate.getFullYear();
+    const viewMonth = viewOverride && viewOverride.anchor === value ? viewOverride.month : parsedDate.getMonth(); // Tháng tính từ 0 (0 = tháng 1)
 
-    // When value changes from outside, sync view
+    // Bấm ra ngoài vùng lịch thì đóng bảng chọn
     useEffect(() => {
-        if (value && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
-            const d = new Date(value + 'T00:00:00');
-            setViewYear(d.getFullYear());
-            setViewMonth(d.getMonth());
-        }
-    }, [value]);
-
-    // Click outside to close
-    useEffect(() => {
+        /**
+         * Đóng bảng chọn ngày khi người dùng bấm ra ngoài vùng component.
+         * - Input: `e` (sự kiện chuột từ document).
+         * - Output: Không trả về; cập nhật state đóng lịch nếu bấm ra ngoài.
+         */
         function handleClickOutside(e: MouseEvent) {
             if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
                 setIsOpen(false);
@@ -86,39 +70,57 @@ export default function DatePicker({
         }
     }, [isOpen]);
 
-    // Month navigation
+    // Điều hướng chuyển tháng
+    /**
+     * Chuyển lịch đang xem về tháng trước.
+     * - Input: `e` (sự kiện click chuột).
+     * - Output: Không trả về; cập nhật tháng/năm hiển thị lùi 1 tháng.
+     */
     const handlePrevMonth = (e: React.MouseEvent) => {
         e.stopPropagation();
         if (viewMonth === 0) {
-            setViewMonth(11);
-            setViewYear(v => v - 1);
+            setViewOverride({ anchor: value, year: viewYear - 1, month: 11 });
         } else {
-            setViewMonth(v => v - 1);
+            setViewOverride({ anchor: value, year: viewYear, month: viewMonth - 1 });
         }
     };
 
+    /**
+     * Chuyển lịch đang xem sang tháng sau.
+     * - Input: `e` (sự kiện click chuột).
+     * - Output: Không trả về; cập nhật tháng/năm hiển thị tiến 1 tháng.
+     */
     const handleNextMonth = (e: React.MouseEvent) => {
         e.stopPropagation();
         if (viewMonth === 11) {
-            setViewMonth(0);
-            setViewYear(v => v + 1);
+            setViewOverride({ anchor: value, year: viewYear + 1, month: 0 });
         } else {
-            setViewMonth(v => v + 1);
+            setViewOverride({ anchor: value, year: viewYear, month: viewMonth + 1 });
         }
     };
 
-    const todayStr = getTodayStr();
+    const todayStr = getTodayIso();
 
+    /**
+     * Đưa lịch về tháng hiện tại và chọn ngày hôm nay nếu hợp lệ.
+     * - Input: Không có.
+     * - Output: Không trả về; cập nhật tháng đang xem và gọi `onChange` nếu hôm nay không bị khóa.
+     */
     const handleGoToToday = () => {
         const now = new Date();
-        setViewYear(now.getFullYear());
-        setViewMonth(now.getMonth());
         if (!isDateDisabled(todayStr)) {
+            setViewOverride(null);
             onChange(todayStr);
+            return;
         }
+        setViewOverride({
+            anchor: value,
+            year: now.getFullYear(),
+            month: now.getMonth(),
+        });
     };
 
-    // Check if next month is strictly beyond max
+    // Kiểm tra xem tháng sau có vượt quá giới hạn max hay không
     const isNextMonthDisabled = (() => {
         if (!max) return false;
         const [maxY, maxM] = max.split('-').map(Number);
@@ -127,7 +129,7 @@ export default function DatePicker({
         return false;
     })();
 
-    // Check if prev month is strictly before min
+    // Kiểm tra xem tháng trước có nhỏ hơn giới hạn min hay không
     const isPrevMonthDisabled = (() => {
         if (!min) return false;
         const [minY, minM] = min.split('-').map(Number);
@@ -136,31 +138,27 @@ export default function DatePicker({
         return false;
     })();
 
-    // Helper to check if a specific date string (YYYY-MM-DD) is out of bounds
+    /**
+     * Kiểm tra một ngày cụ thể ('YYYY-MM-DD') có nằm ngoài khoảng min/max hay không.
+     * - Input: `dateStr` (chuỗi ngày cần kiểm tra).
+     * - Output: `true` nếu ngày bị khóa, ngược lại `false`.
+     */
     const isDateDisabled = (dateStr: string): boolean => {
         if (max && dateStr > max) return true;
         if (min && dateStr < min) return true;
         return false;
     };
 
-    // Month and Year label
+    // Nhãn hiển thị tháng và năm hiện tại
     const currentMonthLabel = t('calendar.monthYear', {
         month: t(`calendar.month${viewMonth + 1}`),
         year: viewYear,
     });
 
-    // Weekdays (Monday first)
-    const weekDays = [
-        t('calendar.weekdayMon'),
-        t('calendar.weekdayTue'),
-        t('calendar.weekdayWed'),
-        t('calendar.weekdayThu'),
-        t('calendar.weekdayFri'),
-        t('calendar.weekdaySat'),
-        t('calendar.weekdaySun'),
-    ];
+    // Danh sách thứ trong tuần (bắt đầu từ Thứ Hai)
+    const weekDays = WEEKDAY_KEYS.map((key) => t(key));
 
-    // Generate 42 calendar grid cells (Monday-based: 0 = Mon, 6 = Sun)
+    // Tạo 42 ô cho lưới lịch 6 hàng (tính từ Thứ Hai: 0 = Thứ 2, 6 = CN)
     const calendarDays = (() => {
         const firstDayOfMonth = new Date(viewYear, viewMonth, 1);
         const startDayIndex = (firstDayOfMonth.getDay() + 6) % 7;
@@ -169,7 +167,7 @@ export default function DatePicker({
 
         const cells = [];
 
-        // Previous month filler days
+        // Các ngày cuối của tháng trước để lấp đầy tuần đầu
         for (let i = startDayIndex - 1; i >= 0; i--) {
             const dayNum = daysInPrevMonth - i;
             const pMonth = viewMonth === 0 ? 11 : viewMonth - 1;
@@ -183,7 +181,7 @@ export default function DatePicker({
             });
         }
 
-        // Current month days
+        // Các ngày thuộc tháng đang xem
         for (let dayNum = 1; dayNum <= daysInCurrentMonth; dayNum++) {
             const dateStr = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
             cells.push({
@@ -194,7 +192,7 @@ export default function DatePicker({
             });
         }
 
-        // Next month filler days (fill up to 42 cells)
+        // Các ngày đầu của tháng sau để lấp đủ 42 ô
         const remaining = 42 - cells.length;
         for (let dayNum = 1; dayNum <= remaining; dayNum++) {
             const nMonth = viewMonth === 11 ? 0 : viewMonth + 1;
@@ -211,15 +209,21 @@ export default function DatePicker({
         return cells;
     })();
 
+    /**
+     * Chọn một ngày trên lịch và đóng bảng chọn.
+     * - Input: `dateStr` (ngày được chọn dạng 'YYYY-MM-DD'), `isDisabled` (trạng thái ô bị khóa).
+     * - Output: Không trả về; gọi `onChange(dateStr)` và đóng lịch nếu hợp lệ.
+     */
     const handleSelectDate = (dateStr: string, isDisabled: boolean) => {
         if (isDisabled || disabled) return;
+        setViewOverride(null);
         onChange(dateStr);
         setIsOpen(false);
     };
 
     return (
         <div className={`shwi-datepicker ${className}`} ref={containerRef}>
-            {/* Trigger Button */}
+            {/* Nút bấm mở bảng chọn ngày */}
             <button
                 type="button"
                 id={id}
@@ -239,10 +243,10 @@ export default function DatePicker({
                 </span>
             </button>
 
-            {/* Calendar Popover */}
+            {/* Khung lịch bật lên */}
             {isOpen && (
                 <div className="shwi-datepicker-popover" role="dialog" aria-modal="true">
-                    {/* Header: Month/Year & Nav */}
+                    {/* Phần đầu: Tên tháng/năm và nút chuyển tháng */}
                     <div className="shwi-dp-header">
                         <button
                             type="button"
@@ -269,7 +273,7 @@ export default function DatePicker({
                         </button>
                     </div>
 
-                    {/* Weekdays */}
+                    {/* Hàng tiêu đề các thứ trong tuần */}
                     <div className="shwi-dp-weekdays">
                         {weekDays.map(wd => (
                             <div key={wd} className="shwi-dp-weekday">
@@ -278,7 +282,7 @@ export default function DatePicker({
                         ))}
                     </div>
 
-                    {/* Days Grid */}
+                    {/* Lưới các ô ngày trong tháng */}
                     <div className="shwi-dp-grid">
                         {calendarDays.map((cell, idx) => {
                             const isSelected = cell.dateStr === value;
@@ -299,7 +303,7 @@ export default function DatePicker({
                         })}
                     </div>
 
-                    {/* Quick Shortcuts Footer */}
+                    {/* Phần chân: Nút chọn nhanh Hôm nay và Xong */}
                     <div className="shwi-dp-footer">
                         <button
                             type="button"

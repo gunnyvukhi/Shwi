@@ -7,6 +7,7 @@ export const PATHS = {
   DASHBOARD: '/dashboard',
   WORKOUTS: '/workouts',
   WORKOUT_SESSION: '/workout-session',
+  NUTRITION: '/nutrition',
   PROFILE: '/profile',
   NOT_FOUND: '*',
 } as const;

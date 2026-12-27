@@ -4,8 +4,8 @@
 __pycache__
 *.pyc
 *.pyo
-gym_auth.db
 DB_PASSWORD.txt
+api/uploads/
 
 # Firebase & Secret Keys
 firebase-key.json

@@ -3,19 +3,38 @@
 # pyright: reportAssignmentType=false
 # pyright: reportCallIssue=false
 from flask_sqlalchemy import SQLAlchemy
+from sqlalchemy.orm import selectinload
 from werkzeug.security import generate_password_hash, check_password_hash
 from datetime import date, datetime, timedelta, timezone
-from helper import (
+import math
+from utils.datetime_utils import (
+    format_duration_hm,
     format_utc_iso,
-    normalize_exercise_prescription,
-    normalize_list_fields,
     normalize_workout_date,
+    parse_date_str,
+)
+from utils.health_metrics_utils import (
+    STANDARD_STEP_INTERVALS,
+    compute_bmi as compute_bmi_value,
+    compute_movement_summary,
+    compute_sleep_efficiency,
+    determine_step_time_label,
+)
+from utils.nutrition_utils import (
+    VALID_MEAL_TYPES,
+    compute_nutrition_targets,
+    normalize_meal_type,
+)
+from utils.input_validation import normalize_list_fields
+from utils.workout_utils import (
+    VALID_WORKOUT_STATUSES,
+    normalize_exercise_prescription,
 )
 db = SQLAlchemy()
 
 class User(db.Model):
     """
-    Core User model focusing strictly on authentication, credentials, roles, and security tokens.
+    Model người dùng cốt lõi, quản lý xác thực, thông tin đăng nhập, vai trò và token bảo mật.
     """
     __tablename__ = 'users'
     __allow_unmapped__ = True
@@ -30,11 +49,10 @@ class User(db.Model):
     otp_purpose = db.Column(db.String(30), nullable=True)
     google_id = db.Column(db.String(255), unique=True, nullable=True)
     apple_id = db.Column(db.String(255), unique=True, nullable=True)
-    reset_token = db.Column(db.String(255), nullable=True)
-    reset_token_expiry = db.Column(db.DateTime, nullable=True)
+    token_version = db.Column(db.Integer, default=0, nullable=False)
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
 
-    # 1-to-1 relationship with UserInfo
+    # Quan hệ 1-1 với UserInfo
     info = db.relationship(
         'UserInfo',
         backref=db.backref('user', lazy='joined'),
@@ -43,7 +61,7 @@ class User(db.Model):
         lazy='joined'
     )
 
-    # Relationships to logs with cascade delete
+    # Quan hệ tới các bảng nhật ký, tự động xóa bản ghi liên quan khi xóa người dùng
     sleep_logs = db.relationship('SleepLog', backref='user', cascade='all, delete-orphan', lazy='dynamic')
     step_logs = db.relationship('StepLog', backref='user', cascade='all, delete-orphan', lazy='dynamic')
     workout_plans = db.relationship('WorkoutPlan', backref='user', cascade='all, delete-orphan', lazy='dynamic')
@@ -51,18 +69,22 @@ class User(db.Model):
     meal_logs = db.relationship('MealLog', backref='user', cascade='all, delete-orphan', lazy='dynamic')
     body_condition_logs = db.relationship('BodyConditionLog', backref='user', cascade='all, delete-orphan', lazy='dynamic')
     ### WORKOUT -> chỉ gym, ACTIVITY là tất cả các hoạt động khác như chạy bộ, đạp xe, bơi lội
-    ### FOOD -> cần lưu macro đẩy đủ từ các vi chất quan trọng (hiện tại chỉ lưu Carb, Protein, Fat)
+    ### FOOD -> cần lưu macro đầy đủ từ các vi chất quan trọng (hiện tại chỉ lưu Carb, Protein, Fat)
     ### BODY -> Hiện tại chỉ đang lưu chiều cao cân nặng, có thể mở rộng thêm số đo các bộ phận khác trong tương lai
 
     def __init__(self, **kwargs):
-        # Extract profile attributes passed during registration (direct, Google, Apple)
+        """Khởi tạo người dùng và tự động gắn hồ sơ UserInfo đi kèm.
+
+        Input: **kwargs - các trường tài khoản và tùy chọn name, avatar_url khi đăng ký.
+        Output: Không trả về.
+        """
+        # Tách thông tin hồ sơ được truyền khi đăng ký (trực tiếp, Google, Apple)
         name = kwargs.pop('name', '')
         avatar_url = kwargs.pop('avatar_url', None)
 
         super().__init__(**kwargs)
-        self._legacy_name = name or ''
 
-        # Automatically attach associated UserInfo profile
+        # Tự động tạo hoặc cập nhật hồ sơ UserInfo đi kèm
         if not self.info:
             self.info = UserInfo(name=name or 'NPC', avatar_url=avatar_url)
         else:
@@ -72,12 +94,12 @@ class User(db.Model):
                 self.info.avatar_url = avatar_url
 
     def get_info(self):
-        """Helper to ensure UserInfo instance is always available."""
+        """Đảm bảo bản ghi UserInfo luôn tồn tại và trả về đối tượng đó."""
         if not self.info:
             self.info = UserInfo()
         return self.info
 
-    # Password Methods
+    # Các phương thức xử lý mật khẩu
     def set_password(self, password: str):
         self.password_hash = generate_password_hash(password)
 
@@ -86,7 +108,7 @@ class User(db.Model):
             return False
         return check_password_hash(self.password_hash, password)
 
-    # Identity Properties
+    # Thuộc tính định danh người dùng
     @property
     def name(self):
         return self.get_info().name or 'NPC'
@@ -103,12 +125,15 @@ class User(db.Model):
     def avatar_url(self, value):
         self.get_info().avatar_url = value
 
-    # Dynamic Body Metrics (latest entry from BodyConditionLog)
+    # Chỉ số cơ thể hiện tại (bản ghi mới nhất từ BodyConditionLog)
     @property
     def latest_body_condition(self):
+        """Lấy thông tin thể trạng mới nhất từ BodyConditionLog.
+
+        Input: Không có.
+        Output: dict chứa các chỉ số cơ thể mới nhất, hoặc dict rỗng nếu chưa có dữ liệu.
+        """
         try:
-            if not hasattr(self, 'body_condition_logs'):
-                return {}
             record = self.body_condition_logs.order_by(
                 BodyConditionLog.date.desc(),
                 BodyConditionLog.created_at.desc(),
@@ -119,13 +144,15 @@ class User(db.Model):
             return {}
 
     def get_monthly_weight_history(self):
-        if not hasattr(self, 'body_condition_logs'):
-            return []
+        """Lấy lịch sử cân nặng theo từng tháng trong 6 tháng gần nhất.
 
+        Input: Không có.
+        Output: list các dict {'month': 'MM/YY', 'weight': float}, rỗng nếu chưa từng ghi cân nặng.
+        """
         now = datetime.now(timezone.utc)
         today = now.date()
 
-        # Build list of the last 6 consecutive months up to current month (e.g., 5 months ago -> today)
+        # Tạo danh sách 6 tháng liên tiếp tính đến tháng hiện tại (ví dụ: 5 tháng trước -> hôm nay)
         base_idx = today.year * 12 + today.month - 1
         target_months = []
         for offset in range(5, -1, -1):
@@ -134,8 +161,8 @@ class User(db.Model):
 
         start_date = date(target_months[0][0], target_months[0][1], 1)
 
-        # 1. Project ONLY needed columns (date, weight) using with_entities to avoid heavy ORM model instantiation.
-        # 2. Order by (date.desc(), id.desc()) matching composite index (user_id, date) + InnoDB PK to avoid filesort.
+        # 1. Chỉ lấy 2 cột cần thiết (date, weight) bằng with_entities để tránh khởi tạo toàn bộ model ORM.
+        # 2. Sắp xếp theo (date.desc(), id.desc()) khớp với chỉ mục kết hợp (user_id, date) + khóa chính InnoDB để tránh sắp xếp bổ sung.
         logs = self.body_condition_logs.with_entities(
             BodyConditionLog.date,
             BodyConditionLog.weight
@@ -147,7 +174,7 @@ class User(db.Model):
             BodyConditionLog.id.desc()
         ).all()
 
-        # Map each month to its latest recorded weight (since logs are ordered newest first, the 1st match per month is the latest)
+        # Ánh xạ mỗi tháng tới cân nặng mới nhất (do danh sách xếp mới nhất trước nên bản ghi đầu tiên của tháng là mới nhất)
         month_to_weight = {}
         for log_date, log_weight in logs:
             if log_date:
@@ -155,7 +182,7 @@ class User(db.Model):
                 if key not in month_to_weight:
                     month_to_weight[key] = round(float(log_weight), 1)
 
-        # Determine baseline weight for the first month if it has no logs recorded
+        # Xác định cân nặng mốc cho tháng đầu tiên nếu tháng đó chưa có bản ghi nào
         last_weight = None
         if target_months[0] not in month_to_weight:
             prior_log = self.body_condition_logs.with_entities(
@@ -169,17 +196,17 @@ class User(db.Model):
             if prior_log and prior_log[0] is not None:
                 last_weight = round(float(prior_log[0]), 1)
             elif month_to_weight:
-                # If no prior logs exist, backfill initial months with the earliest recorded weight in the window
+                # Nếu không có dữ liệu trước đó, dùng cân nặng sớm nhất trong khoảng cho các tháng đầu
                 for y, m in target_months:
                     if (y, m) in month_to_weight:
                         last_weight = month_to_weight[(y, m)]
                         break
 
-        # If user has never logged any weight, return empty list
+        # Nếu người dùng chưa từng ghi cân nặng nào thì trả về danh sách rỗng
         if last_weight is None and not month_to_weight:
             return []
 
-        # Construct 6-month list, carrying forward previous month's weight if a month has no log
+        # Tạo danh sách 6 tháng, giữ nguyên cân nặng tháng trước cho những tháng không có dữ liệu
         result = []
         for y, m in target_months:
             key = (y, m)
@@ -196,19 +223,17 @@ class User(db.Model):
     
             
     def get_today_sleep_logs(self):
-        """
-        Gather all sleep logs of today's sleep cycle (8:00 PM yesterday to 8:00 PM today),
-        sum all sleep durations, and aggregate metrics into a single summary log.
+        """Gom tất cả bản ghi giấc ngủ trong chu kỳ hôm nay (20:00 hôm qua đến 20:00 hôm nay) thành một tổng hợp.
+
+        Input: Không có.
+        Output: dict tổng hợp thời lượng, hiệu suất và các giai đoạn ngủ, hoặc dict rỗng nếu chưa có dữ liệu.
         """
         try:
-            if not hasattr(self, 'sleep_logs'):
-                return {}
-
             now = datetime.now(timezone.utc)
             today = now.date()
             yesterday = today - timedelta(days=1)
 
-            # Define time window: 8:00 PM yesterday -> 8:00 PM today
+            # Xác định khung thời gian: 20:00 hôm qua -> 20:00 hôm nay
             start_naive = datetime(yesterday.year, yesterday.month, yesterday.day, 20, 0, 0)
             end_naive = datetime(today.year, today.month, today.day, 20, 0, 0)
             start_utc = start_naive.replace(tzinfo=timezone.utc)
@@ -228,7 +253,7 @@ class User(db.Model):
 
             total_duration = sum(log.duration_minutes or 0 for log in logs)
 
-            # Sum sleep stages and metrics
+            # Cộng tổng các giai đoạn ngủ và chỉ số liên quan
             deep_vals = [l.deep_sleep_minutes for l in logs if l.deep_sleep_minutes is not None]
             rem_vals = [l.rem_sleep_minutes for l in logs if l.rem_sleep_minutes is not None]
             light_vals = [l.light_sleep_minutes for l in logs if l.light_sleep_minutes is not None]
@@ -241,20 +266,11 @@ class User(db.Model):
             total_latency = sum(latency_vals) if latency_vals else None
             total_waso = sum(waso_vals) if waso_vals else None
 
-            # Calculate Sleep Efficiency: Total Sleep Time / Total Time in Bed
-            # Time in Bed = duration_minutes + sleep_latency_minutes + waso_minutes
-            time_in_bed = total_duration + (total_latency or 0) + (total_waso or 0)
-            if time_in_bed > 0 and total_duration > 0:
-                sleep_efficiency = round((total_duration / time_in_bed) * 100.0, 1)
-            else:
-                sleep_efficiency = 0.0
-
-            hours = total_duration // 60
-            mins = total_duration % 60
+            sleep_efficiency = compute_sleep_efficiency(total_duration, total_latency, total_waso)
 
             return {
-                'id': logs[-1].id if logs else None,
-                'durationDisplay': f"{hours}h {mins}m",
+                'id': logs[-1].id,
+                'durationDisplay': format_duration_hm(total_duration, space=True),
                 'sleepEfficiency': sleep_efficiency,
                 'sleepLatencyMinutes': total_latency,
                 'wasoMinutes': total_waso,
@@ -268,15 +284,16 @@ class User(db.Model):
             return {}
     
     def get_today_steps_breakdown(self, target_date=None):
-        """
-        Lấy thông tin bước chân của một ngày cụ thể (mặc định là hôm nay).
-        những khung giờ chưa có dữ liệu sẽ có steps = 0.
+        """Lấy thông tin bước chân theo từng khung giờ của một ngày cụ thể (khung giờ chưa có dữ liệu mặc định là 0).
+
+        Input: target_date (date | None) - ngày cần lấy dữ liệu (mặc định hôm nay theo UTC).
+        Output: dict gồm date, totalSteps, totalDistanceKm, totalWalkedMinutes và danh sách 6 khung giờ.
         """
         try:
             if not target_date:
                 target_date = datetime.now(timezone.utc).date()
 
-            # Lấy tất cả các log bước chân của user trong ngày này
+            # Lấy tất cả bản ghi bước chân của người dùng trong ngày này
             logs = self.step_logs.filter(StepLog.date == target_date).all()
             logs_by_label = {log.time_label: log for log in logs}
 
@@ -319,14 +336,12 @@ class User(db.Model):
             }
 
     def get_this_week_workout_logs(self):
-        """
-        Lấy thông tin các buổi tập từ đầu tuần (thứ 2) đến hôm nay dưới dạng dict.
-        Key là thứ trong tuần (Monday, Tuesday, ...), Value là dict {'name': ..., 'time': ...}.
+        """Lấy thông tin các buổi tập đã hoàn thành từ đầu tuần (Thứ 2) đến hôm nay theo từng thứ.
+
+        Input: Không có.
+        Output: dict có key là tên thứ tiếng Anh (Monday, Tuesday, ...) và value là {'name': ..., 'time': ...}.
         """
         try:
-            if not hasattr(self, 'workout_logs'):
-                return {}
-
             now = datetime.now(timezone.utc)
             today = now.date()
             # start_of_week là Thứ 2 (weekday 0)
@@ -334,7 +349,8 @@ class User(db.Model):
 
             logs = self.workout_logs.filter(
                 WorkoutLog.workout_date >= start_of_week,
-                WorkoutLog.workout_date <= today
+                WorkoutLog.workout_date <= today,
+                WorkoutLog.status == 'COMPLETED',
             ).order_by(
                 WorkoutLog.workout_date.asc(),
                 WorkoutLog.created_at.asc(),
@@ -344,17 +360,13 @@ class User(db.Model):
             if not logs:
                 return {}
 
-            # Nhóm logs theo ngày tập thực tế
+            # Nhóm các bản ghi theo ngày tập thực tế
             logs_by_date = {}
             for log in logs:
                 d = log.workout_date
-                if not d and log.created_at:
-                    d = log.created_at.date() if hasattr(log.created_at, 'date') else log.created_at
                 if not d:
                     continue
-                if d not in logs_by_date:
-                    logs_by_date[d] = []
-                logs_by_date[d].append(log)
+                logs_by_date.setdefault(d, []).append(log)
 
             result = {}
 
@@ -370,9 +382,7 @@ class User(db.Model):
 
                     # Tính tổng thời gian tập trong ngày
                     total_minutes = sum(l.duration_minutes or 0 for l in day_logs)
-                    hours = total_minutes // 60
-                    mins = total_minutes % 60
-                    duration_str = f"{hours}h{mins}m"
+                    duration_str = format_duration_hm(total_minutes, space=False)
 
                     result[day_name] = {
                         'name': combined_names,
@@ -384,32 +394,61 @@ class User(db.Model):
         except Exception:
             return {}
 
-    def get_today_nutrition(self, target_date=None):
+    def get_nutrition_targets(self, latest_body=None):
+        """Tính mục tiêu calo và macro hằng ngày từ mục tiêu tùy chỉnh trong UserInfo hoặc theo công thức mặc định.
+
+        Input: latest_body (dict | None) - dữ liệu thể trạng mới nhất nếu đã lấy sẵn.
+        Output: dict chứa các mục tiêu dinh dưỡng hằng ngày.
         """
-        Tổng hợp dinh dưỡng của một ngày cụ thể (mặc định là hôm nay):
-        tổng calories, protein, carbs, fat và danh sách các bữa ăn trong ngày.
+        info = self.get_info()
+        latest = latest_body if latest_body is not None else (self.latest_body_condition or {})
+
+        return compute_nutrition_targets(
+            weight=latest.get('weight'),
+            height=latest.get('height'),
+            age=info.age,
+            gender=info.gender,
+            fitness_goal=info.fitness_goal,
+            target_calories=info.target_calories,
+            target_protein=info.target_protein,
+            target_carbs=info.target_carbs,
+            target_fat=info.target_fat,
+        )
+
+    def _get_meal_logs_in_date_range(self, start_date: date, end_date: date, ordered: bool = False):
+        """Truy vấn các bản ghi MealLog của user trong khoảng ngày [start_date, end_date]."""
+        start_naive = datetime(start_date.year, start_date.month, start_date.day, 0, 0, 0)
+        end_naive = datetime(end_date.year, end_date.month, end_date.day, 23, 59, 59, 999999)
+        start_utc = start_naive.replace(tzinfo=timezone.utc)
+        end_utc = end_naive.replace(tzinfo=timezone.utc)
+
+        query = self.meal_logs.filter(
+            db.or_(
+                db.and_(MealLog.datetime_eaten >= start_naive, MealLog.datetime_eaten <= end_naive),
+                db.and_(MealLog.datetime_eaten >= start_utc, MealLog.datetime_eaten <= end_utc)
+            )
+        )
+        if ordered:
+            query = query.order_by(MealLog.datetime_eaten.asc(), MealLog.id.asc())
+        return query.all()
+
+    def get_today_nutrition(self, target_date=None, latest_body=None):
+        """Tổng hợp dinh dưỡng và danh sách bữa ăn của một ngày cụ thể.
+
+        Input: target_date (date | None) - ngày cần tổng hợp (mặc định hôm nay); latest_body (dict | None) - thể trạng mới nhất.
+        Output: dict gồm calories, protein, carbs, fat, fiber, số bữa ăn, mục tiêu và danh sách bữa ăn.
         """
         try:
             if not target_date:
                 target_date = datetime.now(timezone.utc).date()
 
-            # Xác định khoảng thời gian cả ngày target_date
-            start_naive = datetime(target_date.year, target_date.month, target_date.day, 0, 0, 0)
-            end_naive = datetime(target_date.year, target_date.month, target_date.day, 23, 59, 59, 999999)
-            start_utc = start_naive.replace(tzinfo=timezone.utc)
-            end_utc = end_naive.replace(tzinfo=timezone.utc)
-
-            logs = self.meal_logs.filter(
-                db.or_(
-                    db.and_(MealLog.datetime_eaten >= start_naive, MealLog.datetime_eaten <= end_naive),
-                    db.and_(MealLog.datetime_eaten >= start_utc, MealLog.datetime_eaten <= end_utc)
-                )
-            ).order_by(MealLog.datetime_eaten.asc(), MealLog.id.asc()).all()
+            logs = self._get_meal_logs_in_date_range(target_date, target_date, ordered=True)
 
             total_calories = sum(l.calories or 0.0 for l in logs)
             total_protein = sum(l.protein or 0.0 for l in logs)
             total_carbs = sum(l.carbs or 0.0 for l in logs)
             total_fat = sum(l.fat or 0.0 for l in logs)
+            total_fiber = sum(l.fiber or 0.0 for l in logs)
 
             return {
                 'date': target_date.isoformat(),
@@ -417,7 +456,9 @@ class User(db.Model):
                 'protein': round(total_protein, 1),
                 'carbs': round(total_carbs, 1),
                 'fat': round(total_fat, 1),
+                'fiber': round(total_fiber, 1),
                 'mealCount': len(logs),
+                'targets': self.get_nutrition_targets(latest_body=latest_body),
                 'meals': [item.to_dict() for item in logs]
             }
         except Exception:
@@ -427,38 +468,142 @@ class User(db.Model):
                 'protein': 0.0,
                 'carbs': 0.0,
                 'fat': 0.0,
+                'fiber': 0.0,
                 'mealCount': 0,
+                'targets': self.get_nutrition_targets(latest_body=latest_body),
                 'meals': []
             }
 
-    def to_dict(self):
-        """
-        Basic user dictionary containing core account information.
-        """
-        created_at_iso = None
-        if self.created_at:
-            dt = self.created_at
-            if dt.tzinfo is None:
-                dt = dt.replace(tzinfo=timezone.utc)
-            created_at_iso = dt.isoformat()
+    def get_nutrition_history(self, end_date=None, days=7):
+        """Lấy tổng dinh dưỡng theo từng ngày trong `days` ngày gần nhất kết thúc ở `end_date`.
 
+        Input: end_date (date | None) - ngày cuối khoảng (mặc định hôm nay); days (int) - số ngày (1..30, mặc định 7).
+        Output: list các dict tổng hợp dinh dưỡng theo thứ tự thời gian tăng dần.
+        """
+        safe_days = max(1, min(30, int(days or 7)))
+        if not end_date:
+            end_date = datetime.now(timezone.utc).date()
+        start_date = end_date - timedelta(days=safe_days - 1)
+
+        try:
+            logs = self._get_meal_logs_in_date_range(start_date, end_date)
+
+            buckets = {}
+            for log in logs:
+                d = log.datetime_eaten.date() if log.datetime_eaten else end_date
+                if d not in buckets:
+                    buckets[d] = {'calories': 0.0, 'protein': 0.0, 'carbs': 0.0, 'fat': 0.0, 'fiber': 0.0, 'mealCount': 0}
+                buckets[d]['calories'] += log.calories or 0.0
+                buckets[d]['protein'] += log.protein or 0.0
+                buckets[d]['carbs'] += log.carbs or 0.0
+                buckets[d]['fat'] += log.fat or 0.0
+                buckets[d]['fiber'] += log.fiber or 0.0
+                buckets[d]['mealCount'] += 1
+
+            history = []
+            for offset in range(safe_days):
+                curr_d = start_date + timedelta(days=offset)
+                b = buckets.get(curr_d)
+                history.append({
+                    'date': curr_d.isoformat(),
+                    'calories': round(b['calories'], 1) if b else 0.0,
+                    'protein': round(b['protein'], 1) if b else 0.0,
+                    'carbs': round(b['carbs'], 1) if b else 0.0,
+                    'fat': round(b['fat'], 1) if b else 0.0,
+                    'fiber': round(b['fiber'], 1) if b else 0.0,
+                    'mealCount': b['mealCount'] if b else 0,
+                })
+            return history
+        except Exception:
+            return [
+                {
+                    'date': (start_date + timedelta(days=offset)).isoformat(),
+                    'calories': 0.0,
+                    'protein': 0.0,
+                    'carbs': 0.0,
+                    'fat': 0.0,
+                    'fiber': 0.0,
+                    'mealCount': 0,
+                }
+                for offset in range(safe_days)
+            ]
+
+    def to_dict(self):
+        """Chuyển thông tin tài khoản cơ bản của người dùng sang dict.
+
+        Input: Không có.
+        Output: dict gồm id, email, role, isVerified và createdAt.
+        """
         return {
             'id': str(self.id),
             'email': self.email,
             'role': self.role,
             'isVerified': self.is_verified,
-            'createdAt': created_at_iso
+            'createdAt': format_utc_iso(self.created_at)
         }
 
+    def get_today_movement_summary(self, target_date=None, latest_body=None, steps_breakdown=None):
+        """Tổng hợp calo tiêu thụ ước tính và phân bổ vùng nhịp tim trong ngày từ bước chân + buổi tập.
+
+        Input: target_date (date | None), latest_body (dict | None), steps_breakdown (dict | None).
+        Output: dict gồm estimatedCaloriesBurnt, stepsCalories, workoutCalories, totalActiveMinutes, maxHr, hrZones.
+        """
+        try:
+            if not target_date:
+                target_date = datetime.now(timezone.utc).date()
+
+            info = self.get_info()
+            latest = latest_body if latest_body is not None else (self.latest_body_condition or {})
+            breakdown = (
+                steps_breakdown
+                if steps_breakdown is not None
+                else self.get_today_steps_breakdown(target_date)
+            )
+
+            today_completed = []
+            if self.id is not None:
+                today_completed = (
+                    WorkoutLog.query.options(
+                        selectinload(WorkoutLog.details).joinedload(WorkoutLogDetail.exercise),
+                    )
+                    .filter(
+                        WorkoutLog.user_id == self.id,
+                        WorkoutLog.workout_date == target_date,
+                        WorkoutLog.status == 'COMPLETED',
+                    )
+                    .all()
+                )
+
+            return compute_movement_summary(
+                weight_kg=latest.get('weight'),
+                age=info.age,
+                steps_breakdown=breakdown,
+                completed_workout_logs=today_completed,
+            )
+        except Exception:
+            return compute_movement_summary(
+                weight_kg=None,
+                age=None,
+                steps_breakdown=steps_breakdown,
+                completed_workout_logs=[],
+            )
+
     def get_full_data(self):
+        """Tổng hợp toàn bộ hồ sơ, chỉ số cơ thể và nhật ký sức khỏe của người dùng trong một lần gọi.
+
+        Input: Không có.
+        Output: dict chứa profile, metrics, sleep, steps, movement, workoutLogs, nutrition và weightHistory.
         """
-        Pull all non-sensitive user profile, metrics, and health logs at once.
-        """
+        account_info = self.to_dict()
+        latest_body = self.latest_body_condition
+        steps_breakdown = self.get_today_steps_breakdown()
         return {
             'id': str(self.id),
             'profile': {
                 'email': self.email,
                 'role': self.role,
+                'isVerified': account_info['isVerified'],
+                'createdAt': account_info['createdAt'],
                 **self.get_info().to_dict()
             },
             'metrics': {
@@ -467,12 +612,16 @@ class User(db.Model):
                 'bmi': None,
                 'bodyFat': None,
                 'muscleMass': None,
-                **self.latest_body_condition,
+                **latest_body,
             },
             'sleep': self.get_today_sleep_logs(),
-            'steps': self.get_today_steps_breakdown(),
+            'steps': steps_breakdown,
+            'movement': self.get_today_movement_summary(
+                latest_body=latest_body,
+                steps_breakdown=steps_breakdown,
+            ),
             'workoutLogs': self.get_this_week_workout_logs(),
-            'nutrition': self.get_today_nutrition(),
+            'nutrition': self.get_today_nutrition(latest_body=latest_body),
             'weightHistory': self.get_monthly_weight_history(),
         }
 
@@ -480,8 +629,8 @@ class User(db.Model):
 
 class UserInfo(db.Model):
     """
-    Stores non-auth user profile.
-    Physical body condition metrics (current weight, height, body fat) are tracked in BodyConditionLog.
+    Lưu trữ thông tin hồ sơ người dùng (không gồm thông tin xác thực).
+    Các chỉ số thể trạng theo thời gian (cân nặng, chiều cao, % mỡ) được theo dõi trong BodyConditionLog.
     """
     __tablename__ = 'user_info'
 
@@ -491,12 +640,16 @@ class UserInfo(db.Model):
     avatar_url = db.Column(db.String(500), nullable=True)
     wallpaper_url = db.Column(db.String(500), nullable=True)
     bio = db.Column(db.String(255), nullable=True)
-    fitness_goal = db.Column(db.Integer, nullable=True, default=0)  # 0: lose weight, 1: gain weight
-    target_weight = db.Column(db.Float, nullable=True) # In kilogram
-    target_steps = db.Column(db.Integer, nullable=True, default=10000) # Daily step goal
-    gender = db.Column(db.Integer, nullable=True, default=0)  # 0: Male, 1: Female
+    fitness_goal = db.Column(db.Integer, nullable=True, default=0)  # 0: giảm cân, 1: tăng cân
+    target_weight = db.Column(db.Float, nullable=True) # Đơn vị kg
+    target_steps = db.Column(db.Integer, nullable=True, default=10000) # Mục tiêu số bước mỗi ngày
+    target_calories = db.Column(db.Integer, nullable=True)
+    target_protein = db.Column(db.Integer, nullable=True)
+    target_carbs = db.Column(db.Integer, nullable=True)
+    target_fat = db.Column(db.Integer, nullable=True)
+    gender = db.Column(db.Integer, nullable=True, default=0)  # 0: Nam, 1: Nữ
     phone = db.Column(db.String(20), nullable=True)
-    yob = db.Column(db.Integer, nullable=True, default=2000)  # Year of Birth
+    yob = db.Column(db.Integer, nullable=True, default=2000)  # Năm sinh
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
     updated_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
 
@@ -507,10 +660,26 @@ class UserInfo(db.Model):
         return None
 
     def __init__(self, **kwargs):
+        """Khởi tạo UserInfo và tự tính năm sinh (yob) nếu đầu vào truyền tuổi (age).
+
+        Input: **kwargs - các thuộc tính hồ sơ người dùng (hỗ trợ thêm tham số age).
+        Output: Không trả về.
+        """
+        raw_age = kwargs.pop('age', None)
+        if 'yob' not in kwargs and raw_age is not None:
+            try:
+                kwargs['yob'] = datetime.now(timezone.utc).year - int(raw_age)
+            except (ValueError, TypeError):
+                pass
         super().__init__(**kwargs)
 
 
     def to_dict(self):
+        """Chuyển thông tin hồ sơ người dùng sang dict cho API.
+
+        Input: Không có.
+        Output: dict chứa thông tin cá nhân và các mục tiêu thể chất.
+        """
         return {
             'name': self.name,
             'avatarUrl': self.avatar_url,
@@ -519,15 +688,20 @@ class UserInfo(db.Model):
             'fitnessGoal': self.fitness_goal,
             'targetWeight': self.target_weight,
             'targetSteps': self.target_steps,
+            'targetCalories': self.target_calories,
+            'targetProtein': self.target_protein,
+            'targetCarbs': self.target_carbs,
+            'targetFat': self.target_fat,
             'gender': self.gender,
             'phone': self.phone,
+            'yob': self.yob,
             'age': self.age
         }
 
 class BodyConditionLog(db.Model):
     """
-    Body Condition & physical metrics tracking entries.
-    Currently tracks height and weight, with room for future body metrics (body fat %, muscle mass, circumferences, etc.).
+    Nhật ký theo dõi thể trạng và các chỉ số cơ thể.
+    Hiện lưu chiều cao, cân nặng và hỗ trợ mở rộng thêm % mỡ cơ thể, khối lượng cơ.
     """
     __tablename__ = 'body_condition_logs'
 
@@ -541,55 +715,44 @@ class BodyConditionLog(db.Model):
     height = db.Column(db.Float, nullable=True)                    # Chiều cao (cm)
     bmi = db.Column(db.Float, nullable=True)                       # Chỉ số BMI
 
-    # Mở rộng trong tương lai (Future extensions):
+    # Mở rộng trong tương lai:
     body_fat = db.Column(db.Float, nullable=True)                  # % Mỡ cơ thể
     muscle_mass = db.Column(db.Float, nullable=True)               # Khối lượng cơ (kg)
 
     date = db.Column(db.Date, nullable=False, default=lambda: datetime.now(timezone.utc).date(), index=True) # Ngày đạt trạng thái thể chất này
-    logged_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
 
     def compute_bmi(self) -> float | None:
-        """Helper to calculate BMI from weight (kg) and height (cm)."""
-        if self.weight and self.height:
-            try:
-                w = float(self.weight)
-                h_m = float(self.height) / 100.0
-                if h_m > 0 and w > 0:
-                    return round(w / (h_m * h_m), 1)
-            except (ValueError, TypeError, ZeroDivisionError):
-                pass
-        return None
+        """Tính chỉ số BMI từ cân nặng (kg) và chiều cao (cm)."""
+        return compute_bmi_value(self.weight, self.height)
 
     def __init__(self, **kwargs):
-        kwargs.pop('month_label', None)
-        kwargs.pop('monthLabel', None)
+        """Khởi tạo bản ghi thể trạng, chuẩn hóa số đo, ngày ghi nhận và tự tính BMI nếu thiếu.
 
-        # Sanitize and cast numeric fields
+        Input: **kwargs - cân nặng, chiều cao, % mỡ, khối lượng cơ, BMI và ngày ghi nhận.
+        Output: Không trả về.
+        """
+        # Làm sạch và ép kiểu các trường số (loại bỏ NaN/Infinity)
         for field in ['weight', 'height', 'body_fat', 'muscle_mass', 'bmi']:
             if field in kwargs and kwargs[field] is not None:
                 try:
-                    kwargs[field] = float(kwargs[field])
+                    parsed_num = float(kwargs[field])
+                    if not math.isfinite(parsed_num):
+                        kwargs[field] = 0.0 if field == 'weight' else None
+                    else:
+                        kwargs[field] = parsed_num
                 except (ValueError, TypeError):
-                    kwargs[field] = None
+                    kwargs[field] = 0.0 if field == 'weight' else None
 
-        # Parse date if provided (supports string YYYY-MM-DD or date/datetime)
+        # Đọc ngày ghi nhận nếu được truyền vào (hỗ trợ chuỗi YYYY-MM-DD hoặc date/datetime)
         input_date = kwargs.pop('date', None)
         if input_date:
             if isinstance(input_date, str):
-                try:
-                    clean_str = input_date.split('T')[0].strip()
-                    kwargs['date'] = datetime.strptime(clean_str, '%Y-%m-%d').date()
-                except Exception:
-                    kwargs['date'] = datetime.now(timezone.utc).date()
+                kwargs['date'] = parse_date_str(input_date) or datetime.now(timezone.utc).date()
             elif isinstance(input_date, datetime):
                 kwargs['date'] = input_date.date()
             elif isinstance(input_date, date):
                 kwargs['date'] = input_date
-        elif 'logged_at' in kwargs and kwargs['logged_at']:
-            l_at = kwargs['logged_at']
-            if isinstance(l_at, datetime):
-                kwargs['date'] = l_at.date()
 
         super().__init__(**kwargs)
         if self.date is None:
@@ -599,13 +762,12 @@ class BodyConditionLog(db.Model):
             self.bmi = self.compute_bmi()
 
     def to_dict(self):
-        created_iso = None
-        if self.created_at:
-            dt = self.created_at
-            if dt.tzinfo is None:
-                dt = dt.replace(tzinfo=timezone.utc)
-            created_iso = dt.isoformat()
+        """Chuyển bản ghi thể trạng sang dict cho API.
 
+        Input: Không có.
+        Output: dict chứa weight, height, bmi, bodyFat, muscleMass, date, loggedAt và createdAt.
+        """
+        created_iso = format_utc_iso(self.created_at)
         calculated_bmi = self.bmi if self.bmi is not None else self.compute_bmi()
         record_date = self.date or (self.created_at.date() if self.created_at else None)
 
@@ -624,7 +786,7 @@ class BodyConditionLog(db.Model):
         return f"<BodyConditionLog user={self.user_id} date={self.date} weight={self.weight}kg>"
 
 # ==========================================
-# Specialized Health & Fitness Log Models
+# Các model nhật ký sức khỏe và luyện tập chuyên biệt
 # ==========================================
 
 
@@ -638,11 +800,11 @@ class Exercise(db.Model):
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     slug = db.Column(db.String(150), unique=True, nullable=False, index=True)
     name = db.Column(db.String(150), nullable=False, index=True)
-    force = db.Column(db.String(30), nullable=True)       # 'push' | 'pull' | 'static' | None
-    level = db.Column(db.String(30), nullable=True, index=True)       # 'beginner' | 'intermediate' | 'expert'
-    mechanic = db.Column(db.String(30), nullable=True)    # 'compound' | 'isolation' | None
-    equipment = db.Column(db.String(50), nullable=True, index=True)   # 'barbell' | 'dumbbell' | 'body only' | ...
-    category = db.Column(db.String(50), nullable=True, index=True)    # 'strength' | 'stretching' | 'cardio' | ...
+    force = db.Column(db.String(30), nullable=True)       # Hướng lực: 'push' | 'pull' | 'static' | None
+    level = db.Column(db.String(30), nullable=True, index=True)       # Độ khó: 'beginner' | 'intermediate' | 'expert'
+    mechanic = db.Column(db.String(30), nullable=True)    # Cơ chế: 'compound' | 'isolation' | None
+    equipment = db.Column(db.String(50), nullable=True, index=True)   # Dụng cụ: 'barbell' | 'dumbbell' | 'body only' | ...
+    category = db.Column(db.String(50), nullable=True, index=True)    # Nhóm bài: 'strength' | 'stretching' | 'cardio' | ...
     primary_muscles = db.Column(db.JSON, nullable=False, default=list)
     secondary_muscles = db.Column(db.JSON, nullable=False, default=list)
     instructions = db.Column(db.JSON, nullable=False, default=list)
@@ -665,6 +827,11 @@ class Exercise(db.Model):
         super().__init__(**kwargs)
 
     def to_dict(self):
+        """Chuyển thông tin bài tập sang dict cho API.
+
+        Input: Không có.
+        Output: dict gồm id, slug, name, thuộc tính bài tập, nhóm cơ, hướng dẫn và mốc thời gian.
+        """
         return {
             'id': self.id,
             'slug': self.slug,
@@ -686,6 +853,9 @@ class Exercise(db.Model):
 
 
 class WorkoutPlan(db.Model):
+    """
+    Kế hoạch tập luyện theo chu kỳ của người dùng.
+    """
     __tablename__ = 'workout_plans'
     __allow_unmapped__ = True
 
@@ -694,6 +864,8 @@ class WorkoutPlan(db.Model):
     name = db.Column(db.String(100), nullable=False)  # Ví dụ: 'Push Pull Legs', '3 Day Split'
     priority = db.Column(db.Integer, nullable=False, default=1) # Thứ tự hiển thị
     length = db.Column(db.Integer, nullable=False, default=1) # Độ dài chu kì tập
+    is_active = db.Column(db.Boolean, nullable=False, default=False, index=True)
+    activated_at = db.Column(db.Date, nullable=True)
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
     updated_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
 
@@ -706,16 +878,20 @@ class WorkoutPlan(db.Model):
         lazy='select'
     )
 
-    def __init__(self, **kwargs):
-        super().__init__(**kwargs)
-
     def to_dict(self, include_details: bool = True):
+        """Chuyển kế hoạch tập luyện sang dict, tùy chọn kèm danh sách buổi tập chi tiết.
+
+        Input: include_details (bool) - có đính kèm danh sách buổi tập hay không (mặc định True).
+        Output: dict thông tin kế hoạch tập luyện và trường details nếu include_details=True.
+        """
         data = {
             'id': self.id,
             'userId': str(self.user_id),
             'name': self.name,
             'priority': self.priority,
             'length': self.length,
+            'isActive': bool(self.is_active),
+            'activatedAt': self.activated_at.isoformat() if self.activated_at else None,
             'createdAt': format_utc_iso(self.created_at),
             'updatedAt': format_utc_iso(self.updated_at),
         }
@@ -765,6 +941,11 @@ class WorkoutPlanDetail(db.Model):
         super().__init__(**kwargs)
 
     def to_dict(self, include_exercises: bool = True):
+        """Chuyển thông tin một buổi tập trong kế hoạch sang dict.
+
+        Input: include_exercises (bool) - có kèm danh sách bài tập trong buổi hay không (mặc định True).
+        Output: dict chi tiết buổi tập và trường exercises nếu include_exercises=True.
+        """
         data = {
             'id': self.id,
             'planId': self.plan_id,
@@ -815,6 +996,11 @@ class WorkoutPlanDetailEx(db.Model):
         super().__init__(**kwargs)
 
     def to_dict(self, include_exercise: bool = True):
+        """Chuyển cấu hình một bài tập trong buổi tập mẫu sang dict.
+
+        Input: include_exercise (bool) - có lồng thông tin bài tập gốc Exercise hay không (mặc định True).
+        Output: dict gồm số set, reps, mức tạ, thời gian nghỉ và thông tin bài tập nếu có.
+        """
         data = {
             'id': self.id,
             'detailId': self.detail_id,
@@ -832,6 +1018,11 @@ class WorkoutPlanDetailEx(db.Model):
         return data
 
     def __repr__(self):
+        """Tạo chuỗi mô tả ngắn phục vụ debug cho WorkoutPlanDetailEx.
+
+        Input: Không có.
+        Output: str biểu diễn thông tin định danh và thông số bài tập trong kế hoạch.
+        """
         return (
             f"<WorkoutPlanDetailEx detail={self.detail_id} ex={self.exercise_id} "
             f"order={self.exercise_order} sets={self.sets} reps={self.reps!r} "
@@ -850,12 +1041,16 @@ class WorkoutLog(db.Model):
         db.Index('idx_wl_user_date', 'user_id', 'workout_date'),
     )
 
+    VALID_STATUSES = VALID_WORKOUT_STATUSES
+
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
     plan_detail_id = db.Column(db.Integer, db.ForeignKey('workout_plan_details.id', ondelete='SET NULL'), nullable=True, index=True)
     workout_date = db.Column(db.Date, nullable=False, default=lambda: datetime.now(timezone.utc).date(), index=True)
-    workout_name = db.Column(db.String(100), nullable=False)  # 'Push Workout', 'Leg Day', 'Cardio Run'
+    workout_name = db.Column(db.String(100), nullable=False)  # Ví dụ: 'Push Workout', 'Leg Day', 'Cardio Run'
     duration_minutes = db.Column(db.Integer, nullable=False, default=45)
+    status = db.Column(db.String(20), nullable=False, default='COMPLETED', index=True)
+    is_customized = db.Column(db.Boolean, nullable=False, default=False)
     note = db.Column(db.Text, nullable=True)
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
     updated_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
@@ -869,11 +1064,23 @@ class WorkoutLog(db.Model):
     )
 
     def __init__(self, **kwargs):
+        """Khởi tạo buổi tập thực tế, chuẩn hóa ngày tập, trạng thái và cờ tùy chỉnh.
+
+        Input: **kwargs - dữ liệu buổi tập (workout_date, workout_name, status, ...).
+        Output: Không trả về.
+        """
         normalize_workout_date(kwargs)
+        raw_status = str(kwargs.get('status') or 'COMPLETED').strip().upper()
+        kwargs['status'] = raw_status if raw_status in self.VALID_STATUSES else 'COMPLETED'
+        kwargs['is_customized'] = bool(kwargs.get('is_customized', False))
         super().__init__(**kwargs)
 
     def populate_from_plan_detail(self, plan_detail=None):
-        """Khởi tạo danh sách bài tập thực tế từ mẫu WorkoutPlanDetail để người dùng tùy chỉnh."""
+        """Khởi tạo danh sách bài tập thực tế từ mẫu WorkoutPlanDetail để người dùng tùy chỉnh.
+
+        Input: plan_detail (WorkoutPlanDetail | None) - buổi tập mẫu (mặc định lấy từ self.plan_detail).
+        Output: list các đối tượng WorkoutLogDetail vừa tạo và thêm vào self.details.
+        """
         target_detail = plan_detail or self.plan_detail
         if target_detail is None:
             return []
@@ -899,14 +1106,22 @@ class WorkoutLog(db.Model):
         return created_entries
 
     def to_dict(self, include_details: bool = True):
+        """Chuyển buổi tập thực tế sang dict cho API.
+
+        Input: include_details (bool) - có kèm danh sách bài tập đã tập hay không (mặc định True).
+        Output: dict thông tin buổi tập và trường details nếu include_details=True.
+        """
         data = {
             'id': self.id,
             'userId': str(self.user_id),
             'planDetailId': self.plan_detail_id,
             'planId': self.plan_detail.plan_id if self.plan_detail else None,
+            'dayOrder': self.plan_detail.day_order if self.plan_detail else None,
             'workoutDate': self.workout_date.isoformat() if self.workout_date else None,
             'workoutName': self.workout_name,
             'durationMinutes': self.duration_minutes,
+            'status': (self.status or 'COMPLETED').upper(),
+            'isCustomized': bool(self.is_customized),
             'note': self.note,
             'createdAt': format_utc_iso(self.created_at),
             'updatedAt': format_utc_iso(self.updated_at),
@@ -951,6 +1166,11 @@ class WorkoutLogDetail(db.Model):
         super().__init__(**kwargs)
 
     def to_dict(self, include_exercise: bool = True):
+        """Chuyển chi tiết một bài tập thực tế trong buổi tập sang dict.
+
+        Input: include_exercise (bool) - có lồng thông tin bài tập gốc Exercise hay không (mặc định True).
+        Output: dict gồm số set, reps, weightKg, restSeconds và thông tin bài tập nếu có.
+        """
         data = {
             'id': self.id,
             'workoutLogId': self.workout_log_id,
@@ -970,6 +1190,11 @@ class WorkoutLogDetail(db.Model):
         return data
 
     def __repr__(self):
+        """Tạo chuỗi mô tả ngắn phục vụ debug cho WorkoutLogDetail.
+
+        Input: Không có.
+        Output: str biểu diễn thông tin buổi tập và thông số bài tập thực tế.
+        """
         return (
             f"<WorkoutLogDetail log={self.workout_log_id} ex={self.exercise_id} "
             f"order={self.exercise_order} sets={self.sets} reps={self.reps!r} "
@@ -986,7 +1211,7 @@ class StepLog(db.Model):
         db.UniqueConstraint('user_id', 'date', 'time_label', name='uq_user_step_date_label'),
     )
 
-    STANDARD_INTERVALS = ['6AM', '9AM', '12PM', '3PM', '6PM', '9PM']
+    STANDARD_INTERVALS = STANDARD_STEP_INTERVALS
 
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
@@ -1001,34 +1226,29 @@ class StepLog(db.Model):
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
     updated_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
 
-    def __init__(self, **kwargs):
-        super().__init__(**kwargs)
-
     @staticmethod
     def determine_time_label(hour: int) -> str:
-        """
-        Ánh xạ giờ trong ngày (0-23) sang nhãn khung giờ:
+        """Ánh xạ giờ trong ngày (0-23) sang nhãn khung giờ chuẩn.
+
+        Các mốc khung giờ:
         - 00:00 -> 05:59: '6AM'
         - 06:00 -> 08:59: '9AM'
         - 09:00 -> 11:59: '12PM'
         - 12:00 -> 14:59: '3PM'
         - 15:00 -> 17:59: '6PM'
         - 18:00 -> 23:59: '9PM'
+
+        Input: hour (int) - giờ trong ngày từ 0 đến 23.
+        Output: str nhãn khung giờ tương ứng.
         """
-        if 0 <= hour < 6:
-            return '6AM'
-        elif 6 <= hour < 9:
-            return '9AM'
-        elif 9 <= hour < 12:
-            return '12PM'
-        elif 12 <= hour < 15:
-            return '3PM'
-        elif 15 <= hour < 18:
-            return '6PM'
-        else:
-            return '9PM'
+        return determine_step_time_label(hour)
 
     def to_dict(self):
+        """Chuyển bản ghi bước chân theo khung giờ sang dict cho API.
+
+        Input: Không có.
+        Output: dict gồm id, userId, date, timeLabel, steps, distanceKm và timeWalkedMinutes.
+        """
         return {
             'id': self.id,
             'userId': str(self.user_id),
@@ -1042,37 +1262,40 @@ class StepLog(db.Model):
 
 class SleepLog(db.Model):
     """
-    Sleep tracking entries including duration, sleep score/quality, and sleep cycles.
+    Nhật ký theo dõi giấc ngủ gồm thời lượng, chất lượng và các giai đoạn ngủ.
     """
     __tablename__ = 'sleep_logs'
 
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
-    duration_minutes = db.Column(db.Integer, nullable=False)  # e.g., 443 min = 7h 23m
-    sleep_latency_minutes = db.Column(db.Integer, nullable=True)  # thời gian đi vào giấc ngủ
-    waso_minutes = db.Column(db.Integer, nullable=True)  # wake after sleep onset/ Số lần thức giấc
+    duration_minutes = db.Column(db.Integer, nullable=False)  # Ví dụ: 443 phút = 7h 23m
+    sleep_latency_minutes = db.Column(db.Integer, nullable=True)  # Thời gian đi vào giấc ngủ (phút)
+    waso_minutes = db.Column(db.Integer, nullable=True)  # Thời gian thức giấc sau khi đã ngủ (WASO)
     deep_sleep_minutes = db.Column(db.Integer, nullable=True)
     rem_sleep_minutes = db.Column(db.Integer, nullable=True)
     light_sleep_minutes = db.Column(db.Integer, nullable=True)
     sleep_date = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
 
-    def __init__(self, **kwargs):
-        super().__init__(**kwargs)
-
     @property
     def sleep_efficiency(self):
-        dur = self.duration_minutes or 0
-        lat = self.sleep_latency_minutes or 0
-        waso = self.waso_minutes or 0
-        tib = dur + lat + waso
-        if tib > 0 and dur > 0:
-            return round((dur / tib) * 100.0, 1)
-        return 0.0
+        """Tính hiệu suất giấc ngủ dựa trên tổng thời gian ngủ, độ trễ và thời gian thức giữa đêm.
+
+        Input: Không có.
+        Output: float | None phần trăm hiệu suất giấc ngủ.
+        """
+        return compute_sleep_efficiency(
+            self.duration_minutes,
+            self.sleep_latency_minutes,
+            self.waso_minutes,
+        )
 
     def to_dict(self):
-        hours = self.duration_minutes // 60
-        mins = self.duration_minutes % 60
+        """Chuyển bản ghi giấc ngủ sang dict cho API.
+
+        Input: Không có.
+        Output: dict chứa thời lượng, hiệu suất và chi tiết các giai đoạn ngủ.
+        """
         return {
             'id': self.id,
             'userId': str(self.user_id),
@@ -1087,50 +1310,60 @@ class SleepLog(db.Model):
 
 class MealLog(db.Model):
     """
-    Nutrition and calorie/macro intake tracking entries.
+    Nhật ký theo dõi dinh dưỡng, lượng calo và các nhóm chất đa lượng nạp vào.
     """
     __tablename__ = 'meal_logs'
 
+    VALID_MEAL_TYPES = VALID_MEAL_TYPES
+
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
-    meal_name = db.Column(db.String(50), nullable=False)  # 'Breakfast', 'Lunch', 'Dinner', 'Snack'
+    meal_name = db.Column(db.String(150), nullable=False)  # Tên món ăn hoặc bữa ăn
+    meal_type = db.Column(db.String(20), nullable=True, default='snack')  # Loại bữa: 'breakfast', 'lunch', 'dinner', 'snack'
+    serving_desc = db.Column(db.String(100), nullable=True)
     calories = db.Column(db.Float, nullable=False, default=0.0)
     protein = db.Column(db.Float, nullable=True, default=0.0)
     carbs = db.Column(db.Float, nullable=True, default=0.0)
     fat = db.Column(db.Float, nullable=True, default=0.0)
+    fiber = db.Column(db.Float, nullable=True, default=0.0)
+    source = db.Column(db.String(30), nullable=True, default='catalog')
     datetime_eaten = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
 
-    def __init__(self, **kwargs):
-        super().__init__(**kwargs)
+    def _infer_meal_type(self) -> str:
+        return normalize_meal_type(self.meal_type, self.meal_name, self.datetime_eaten)
 
     @property
     def time_eaten(self):
-        return self.datetime_eaten.strftime('%H:%M:%S')
+        dt = self.datetime_eaten or datetime.now(timezone.utc)
+        return dt.strftime('%H:%M:%S')
 
     @property
     def date_eaten(self):
-        return self.datetime_eaten.strftime('%Y-%m-%d')
+        dt = self.datetime_eaten or datetime.now(timezone.utc)
+        return dt.strftime('%Y-%m-%d')
 
     def to_dict(self):
-        created_at_iso = None
-        if self.created_at:
-            dt = self.created_at
-            if dt.tzinfo is None:
-                dt = dt.replace(tzinfo=timezone.utc)
-            created_at_iso = dt.isoformat()
+        """Chuyển bản ghi bữa ăn sang dict cho API.
 
+        Input: Không có.
+        Output: dict chứa thông tin món ăn, loại bữa, calo, các chất dinh dưỡng và thời gian ăn.
+        """
         return {
             'id': self.id,
             'userId': str(self.user_id),
             'mealName': self.meal_name,
+            'mealType': self._infer_meal_type(),
+            'servingDesc': self.serving_desc,
             'calories': self.calories,
             'protein': self.protein,
             'carbs': self.carbs,
             'fat': self.fat,
+            'fiber': self.fiber or 0.0,
+            'source': self.source or 'catalog',
             'timeEaten': self.time_eaten,
             'dateEaten': self.date_eaten,
-            'createdAt': created_at_iso
+            'createdAt': format_utc_iso(self.created_at)
         }
 
 

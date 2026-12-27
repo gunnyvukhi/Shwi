@@ -36,9 +36,13 @@ const labelStyle: React.CSSProperties = {
 
 export interface StatsBoxProps {
   stats?: Stat[];
-  className?: string;
 }
 
+/**
+ * Hiển thị hàng các thẻ số liệu thống kê (giá trị và nhãn mô tả).
+ * - Input: `stats` là mảng các mục gồm `value` và `label` (dùng danh sách mặc định nếu không truyền).
+ * - Output: Khối giao diện chứa các cột số liệu.
+ */
 const StatsBox: React.FC<StatsBoxProps> = ({ stats = defaultStats }) => {
   return (
     <div style={containerStyle}>

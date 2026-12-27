@@ -2,22 +2,33 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import './NewPlanModal.css';
 import type {
     ExerciseItem,
-    MuscleKey,
+    PlanDetailDraft,
+    PlanDetailExDraft,
     WorkoutDayType,
     WorkoutPlanUpsertPayload,
     WorkoutRoutine
 } from '../../../types/workout';
 import { useLanguage } from '../../../context/LanguageContext';
+import { ExercisePickerSkeleton } from '../../../components/ui/skeleton/PageSkeletons';
+import { workoutService } from '../../../services/workoutService';
+import { useWorkoutStore } from '../../../store/useWorkoutStore';
+import {
+    DEFAULT_PLAN_DAYS,
+    DEFAULT_REST_SECONDS,
+    filterExerciseCatalog,
+    getDayDisplayLabel,
+    getTotalSets,
+    hasCustomDayTitle,
+    MAX_PLAN_DAYS,
+    MIN_PLAN_DAYS,
+    resolveCatalogExercise,
+    stepRepsValue
+} from '../../../utils/workoutUtils';
 import {
     buildPlanUpsertPayload,
-    DEFAULT_REST_SECONDS,
-    getDayDisplayLabel,
-    hasCustomDayTitle,
-    inferDayType,
-    mapApiExerciseToExerciseItem,
-    stepRepsValue,
-    workoutService
-} from '../../../services/workoutService';
+    createDetailsWithLength,
+    normalizeEditingDetails
+} from '../../../utils/workoutDataConverter';
 import {
     X,
     Plus,
@@ -32,233 +43,81 @@ import {
     AlertCircle
 } from 'lucide-react';
 
-interface NewPlanModalProps {
-    isOpen: boolean;
-    editingRoutine?: WorkoutRoutine | null;
-    exerciseCatalog?: ExerciseItem[];
+/**
+ * Hộp thoại tạo mới hoặc chỉnh sửa kế hoạch tập luyện, đọc trực tiếp trạng thái mở/kế hoạch từ `useWorkoutStore`.
+ * - Input: Không có.
+ * - Output: Giao diện hộp thoại hoặc `null` khi đang đóng.
+ */
+export const NewPlanModal: React.FC = () => {
+    const isOpen = useWorkoutStore((s) => s.planModalOpen);
+    const editingRoutine = useWorkoutStore((s) => s.editingRoutine);
+    const exerciseCatalog = useWorkoutStore((s) => s.exerciseCatalog);
+    const closePlanModal = useWorkoutStore((s) => s.closePlanModal);
+
+    if (!isOpen) return null;
+    return (
+        <NewPlanModalContent
+            key={editingRoutine?.id ?? 'new'}
+            editingRoutine={editingRoutine}
+            exerciseCatalog={exerciseCatalog}
+            onClose={closePlanModal}
+        />
+    );
+};
+
+interface NewPlanModalContentProps {
+    editingRoutine: WorkoutRoutine | null;
+    exerciseCatalog: ExerciseItem[];
     onClose: () => void;
-    onPlanApplied: (mode?: 'create' | 'edit' | 'duplicate' | 'delete', planName?: string) => void;
 }
 
-interface PlanDetailExDraft {
-    localKey: string;
-    id?: number;
-    exerciseId?: number;
-    slug?: string;
-    fallbackExerciseId: string;
-    exerciseOrder: number;
-    sets: number;
-    reps: string;
-    weightKg: number;
-    restSeconds: number;
-    name: string;
-    nameVi?: string;
-    targetMuscle: MuscleKey;
-}
-
-interface PlanDetailDraft {
-    id?: number;
-    dayOrder: number;
-    title: string;
-    dayType: WorkoutDayType;
-    exercises: PlanDetailExDraft[];
-}
-
-const MIN_PLAN_DAYS = 1;
-const MAX_PLAN_DAYS = 14;
-const DEFAULT_PLAN_DAYS = 5;
-
-function createDetailsWithLength(numDays: number): PlanDetailDraft[] {
-    return Array.from({ length: numDays }, (_, idx) => {
-        const isRest = numDays >= 4 && idx === numDays - 1;
-        return {
-            dayOrder: idx + 1,
-            title: '',
-            dayType: isRest ? 'REST' : 'WORKOUT',
-            exercises: []
-        };
-    });
-}
-
-function matchCatalogExercise(
-    ref: { dbExerciseId?: number; slug?: string; exerciseId?: string; name?: string },
-    catalog: ExerciseItem[]
-): ExerciseItem | undefined {
-    if (typeof ref.dbExerciseId === 'number') {
-        const byDbId = catalog.find((item) => item.dbId === ref.dbExerciseId);
-        if (byDbId) return byDbId;
-    }
-    const slugKey = (ref.slug || ref.exerciseId || '').trim();
-    if (slugKey) {
-        const bySlug = catalog.find((item) => item.slug === slugKey || item.id === slugKey);
-        if (bySlug) return bySlug;
-    }
-    const nameKey = (ref.name || '').trim().toLowerCase();
-    if (nameKey) {
-        return catalog.find(
-            (item) =>
-                item.name.trim().toLowerCase() === nameKey ||
-                item.nameVi.trim().toLowerCase() === nameKey
-        );
-    }
-    return undefined;
-}
-
-function normalizeEditingDetails(
-    routine: WorkoutRoutine,
-    catalog: ExerciseItem[]
-): PlanDetailDraft[] {
-    if (Array.isArray(routine.details) && routine.details.length > 0) {
-        const sortedDetails = [...routine.details].sort((a, b) => a.dayOrder - b.dayOrder);
-        return sortedDetails.map((detail, idx) => {
-            const isRest = detail.dayType === 'REST';
-            const trimmedTitle = (detail.title || '').trim();
-            const normalizedTitle = hasCustomDayTitle({ title: trimmedTitle, isRestDay: isRest })
-                ? trimmedTitle
-                : '';
-            const sortedExercises = [...(detail.exercises || [])].sort(
-                (a, b) => a.exerciseOrder - b.exerciseOrder
-            );
-
-            return {
-                id: detail.id,
-                dayOrder: idx + 1,
-                title: normalizedTitle,
-                dayType: isRest ? 'REST' : 'WORKOUT',
-                exercises: isRest
-                    ? []
-                    : sortedExercises.map((exEntry, exIdx) => {
-                          const mapped = exEntry.exercise
-                              ? mapApiExerciseToExerciseItem(exEntry.exercise)
-                              : matchCatalogExercise({ dbExerciseId: exEntry.exerciseId }, catalog);
-                          return {
-                              localKey: `plan-ex-${exEntry.id || `${idx}-${exIdx}`}`,
-                              id: exEntry.id,
-                              exerciseId: exEntry.exerciseId,
-                              slug: mapped?.slug || exEntry.exercise?.slug,
-                              fallbackExerciseId:
-                                  mapped?.id || exEntry.exercise?.slug || String(exEntry.exerciseId),
-                              exerciseOrder: exEntry.exerciseOrder || exIdx + 1,
-                              sets: exEntry.sets || 4,
-                              reps: exEntry.reps || '10',
-                              weightKg: exEntry.weightKg ?? 0,
-                              restSeconds: exEntry.restSeconds ?? DEFAULT_REST_SECONDS,
-                              name:
-                                  mapped?.name ||
-                                  exEntry.exercise?.name ||
-                                  `Exercise #${exEntry.exerciseId}`,
-                              nameVi: mapped?.nameVi || exEntry.exercise?.name,
-                              targetMuscle: mapped?.targetMuscle || 'chest'
-                          };
-                      })
-            };
-        });
-    }
-
-    const raw = [...(routine.schedule || [])].sort((a, b) => a.dayOfWeek - b.dayOfWeek);
-    if (raw.length === 0) {
-        return createDetailsWithLength(DEFAULT_PLAN_DAYS);
-    }
-
-    return raw.map((day, idx) => {
-        const isRest = Boolean(day.isRestDay) || day.dayType === 'REST';
-        const trimmedTitle = (day.title || '').trim();
-        const normalizedTitle = hasCustomDayTitle({ title: trimmedTitle, isRestDay: isRest })
-            ? trimmedTitle
-            : '';
-        const dayType = inferDayType(normalizedTitle, isRest, day.dayType);
-        return {
-            ...(day.detailId !== undefined ? { id: day.detailId } : {}),
-            dayOrder: idx + 1,
-            title: normalizedTitle,
-            dayType,
-            exercises:
-                dayType === 'REST'
-                    ? []
-                    : (day.exercises || []).map((ex, exIdx) => {
-                          const matched = matchCatalogExercise(
-                              {
-                                  dbExerciseId: ex.dbExerciseId,
-                                  slug: ex.slug,
-                                  exerciseId: ex.exerciseId,
-                                  name: ex.name
-                              },
-                              catalog
-                          );
-                          return {
-                              localKey:
-                                  ex.id || `plan-ex-${idx}-${exIdx}-${Date.now()}`,
-                              ...(ex.detailExId !== undefined ? { id: ex.detailExId } : {}),
-                              exerciseId: ex.dbExerciseId ?? matched?.dbId,
-                              slug: ex.slug || matched?.slug,
-                              fallbackExerciseId: ex.exerciseId || matched?.id || String(exIdx + 1),
-                              exerciseOrder: ex.exerciseOrder || exIdx + 1,
-                              sets: ex.sets || 4,
-                              reps: ex.reps || '10',
-                              weightKg: ex.weightKg ?? 0,
-                              restSeconds: ex.restSeconds ?? DEFAULT_REST_SECONDS,
-                              name: ex.name || matched?.name || `Exercise ${exIdx + 1}`,
-                              nameVi: ex.nameVi || matched?.nameVi,
-                              targetMuscle: ex.targetMuscle || matched?.targetMuscle || 'chest'
-                          };
-                      })
-        };
-    });
-}
-
-export const NewPlanModal: React.FC<NewPlanModalProps> = ({
-    isOpen,
-    editingRoutine = null,
+/**
+ * Nội dung chi tiết của hộp thoại cấu hình số ngày tập, bài tập từng ngày và các thao tác lưu, nhân bản, xóa kế hoạch.
+ * - Input: props chính gồm kế hoạch đang chỉnh sửa (hoặc `null`), danh mục bài tập và hàm đóng.
+ * - Output: Giao diện hộp thoại chỉnh sửa lịch tập hoàn chỉnh.
+ */
+const NewPlanModalContent: React.FC<NewPlanModalContentProps> = ({
+    editingRoutine,
     exerciseCatalog,
-    onClose,
-    onPlanApplied
+    onClose
 }) => {
     const { t, language } = useLanguage();
+    const hasLoadedExerciseCatalog = useWorkoutStore((s) => s.hasLoadedExerciseCatalog);
 
     const activeCatalog = useMemo(
         () =>
-            exerciseCatalog && exerciseCatalog.length > 0
+            exerciseCatalog.length > 0
                 ? exerciseCatalog
                 : workoutService.getExerciseLibrary(),
         [exerciseCatalog]
     );
 
-    const [planName, setPlanName] = useState('');
-    const [details, setDetails] = useState<PlanDetailDraft[]>(() =>
-        createDetailsWithLength(DEFAULT_PLAN_DAYS)
+    const initialDetails = useMemo(
+        () =>
+            editingRoutine
+                ? normalizeEditingDetails(editingRoutine, activeCatalog)
+                : createDetailsWithLength(DEFAULT_PLAN_DAYS),
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        []
     );
-    const [activeDayIdx, setActiveDayIdx] = useState<number>(0);
+
+    const [planName, setPlanName] = useState(() =>
+        editingRoutine ? editingRoutine.name : t('workout.defaultCustomPlanName')
+    );
+    const [details, setDetails] = useState<PlanDetailDraft[]>(initialDetails);
+    const [activeDayIdx, setActiveDayIdx] = useState<number>(() => {
+        if (!editingRoutine) return 0;
+        const firstActive = initialDetails.findIndex((d) => d.dayType !== 'REST');
+        return firstActive >= 0 ? firstActive : 0;
+    });
     const [showAddEx, setShowAddEx] = useState(false);
     const [exerciseSearch, setExerciseSearch] = useState('');
     const [formError, setFormError] = useState<string | null>(null);
     const [confirmingDelete, setConfirmingDelete] = useState(false);
-    const [isSubmitting, setIsSubmitting] = useState(false);
 
     const errorBannerRef = useRef<HTMLDivElement>(null);
 
     const isEditing = Boolean(editingRoutine);
-
-    useEffect(() => {
-        if (isOpen) {
-            if (editingRoutine) {
-                setPlanName(editingRoutine.name);
-                const normalized = normalizeEditingDetails(editingRoutine, activeCatalog);
-                setDetails(normalized);
-                const firstActive = normalized.findIndex((d) => d.dayType !== 'REST');
-                setActiveDayIdx(firstActive >= 0 ? firstActive : 0);
-            } else {
-                setPlanName(t('workout.defaultCustomPlanName'));
-                setDetails(createDetailsWithLength(DEFAULT_PLAN_DAYS));
-                setActiveDayIdx(0);
-            }
-            setShowAddEx(false);
-            setExerciseSearch('');
-            setFormError(null);
-            setConfirmingDelete(false);
-            setIsSubmitting(false);
-        }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [isOpen, editingRoutine]);
 
     useEffect(() => {
         if (formError) {
@@ -267,40 +126,35 @@ export const NewPlanModal: React.FC<NewPlanModalProps> = ({
     }, [formError]);
 
     useEffect(() => {
-        if (!isOpen) return;
         const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Escape' && !isSubmitting) {
+            if (e.key === 'Escape') {
                 onClose();
             }
         };
         document.addEventListener('keydown', handleKeyDown);
         return () => document.removeEventListener('keydown', handleKeyDown);
-    }, [isOpen, isSubmitting, onClose]);
+    }, [onClose]);
 
-    const filteredExercises = useMemo(() => {
-        const q = exerciseSearch.trim().toLowerCase();
-        const matches = !q
-            ? activeCatalog
-            : activeCatalog.filter((ex) => {
-                  const muscleName = (t(`muscles.${ex.targetMuscle}`) || '').toLowerCase();
-                  return (
-                      ex.name.toLowerCase().includes(q) ||
-                      ex.nameVi.toLowerCase().includes(q) ||
-                      (ex.slug || '').toLowerCase().includes(q) ||
-                      String(ex.equipment || '').toLowerCase().includes(q) ||
-                      ex.targetMuscle.toLowerCase().includes(q) ||
-                      muscleName.includes(q)
-                  );
-              });
-        return matches.slice(0, 80);
-    }, [activeCatalog, exerciseSearch, t]);
-
-    if (!isOpen) return null;
+    const filteredExercises = useMemo(
+        () =>
+            filterExerciseCatalog(
+                activeCatalog,
+                exerciseSearch,
+                (muscle) => t(`muscles.${muscle}`),
+                { includeCategory: false }
+            ),
+        [activeCatalog, exerciseSearch, t]
+    );
 
     const safeActiveIdx = Math.min(activeDayIdx, Math.max(0, details.length - 1));
     const currentDay = details[safeActiveIdx] || details[0];
     const currentIsRest = currentDay?.dayType === 'REST';
 
+    /**
+     * Tăng hoặc giảm số ngày trong bản nháp kế hoạch, giới hạn trong khoảng cho phép và cập nhật ngày đang chọn.
+     * - Input: `delta` (số ngày thay đổi, âm hoặc dương).
+     * - Output: Không trả về.
+     */
     const handleChangeDaysCount = (delta: number) => {
         const nextLen = Math.min(MAX_PLAN_DAYS, Math.max(MIN_PLAN_DAYS, details.length + delta));
         if (nextLen === details.length) return;
@@ -330,6 +184,11 @@ export const NewPlanModal: React.FC<NewPlanModalProps> = ({
         setFormError(null);
     };
 
+    /**
+     * Chuyển đổi trạng thái ngày đang chọn giữa ngày nghỉ (`REST`) và ngày tập (`WORKOUT`).
+     * - Input: `dayIdx` (chỉ số của ngày trong danh sách).
+     * - Output: Không trả về.
+     */
     const handleToggleRestDay = (dayIdx: number) => {
         setDetails((prev) =>
             prev.map((day, idx) => {
@@ -353,6 +212,11 @@ export const NewPlanModal: React.FC<NewPlanModalProps> = ({
         );
     };
 
+    /**
+     * Thêm một bài tập mới từ danh mục mẫu vào cuối buổi tập đang chọn và đóng khung tìm kiếm.
+     * - Input: `exerciseTemplate` (mẫu bài tập được chọn).
+     * - Output: Không trả về.
+     */
     const handleAddExercise = (exerciseTemplate: ExerciseItem) => {
         setDetails((prev) =>
             prev.map((day, idx) => {
@@ -381,6 +245,11 @@ export const NewPlanModal: React.FC<NewPlanModalProps> = ({
         setExerciseSearch('');
     };
 
+    /**
+     * Xóa bài tập khỏi buổi đang chọn và đánh lại số thứ tự các bài tập còn lại.
+     * - Input: `localKey` (khóa tạm nhận diện bài tập cần xóa).
+     * - Output: Không trả về.
+     */
     const handleRemoveExercise = (localKey: string) => {
         setDetails((prev) =>
             prev.map((day, idx) => {
@@ -393,6 +262,11 @@ export const NewPlanModal: React.FC<NewPlanModalProps> = ({
         );
     };
 
+    /**
+     * Cập nhật các thông số (`sets`, `reps`, `weightKg`, `restSeconds`) của một bài tập trong buổi đang chọn.
+     * - Input: `localKey` (khóa tạm của bài tập) và `patch` (đối tượng chứa các trường cần sửa).
+     * - Output: Không trả về.
+     */
     const handleUpdateExercise = (
         localKey: string,
         patch: Partial<Pick<PlanDetailExDraft, 'sets' | 'reps' | 'weightKg' | 'restSeconds'>>
@@ -410,6 +284,11 @@ export const NewPlanModal: React.FC<NewPlanModalProps> = ({
         );
     };
 
+    /**
+     * Chuẩn hóa bản nháp kế hoạch thành dữ liệu gửi lên để lưu, tự khớp bài tập với danh mục và giới hạn các chỉ số hợp lệ.
+     * - Input: Không có (lấy từ state hiện tại và `activeCatalog`).
+     * - Output: Đối tượng `WorkoutPlanUpsertPayload` sẵn sàng gửi lên API.
+     */
     const buildPayloadForSubmit = (): WorkoutPlanUpsertPayload => {
         const finalName = planName.trim() || t('workout.fallbackPlanName');
         return buildPlanUpsertPayload({
@@ -427,7 +306,7 @@ export const NewPlanModal: React.FC<NewPlanModalProps> = ({
                         dayType === 'REST'
                             ? []
                             : d.exercises.map((ex, exIdx) => {
-                                  const matched = matchCatalogExercise(
+                                  const matched = resolveCatalogExercise(
                                       {
                                           dbExerciseId: ex.exerciseId,
                                           slug: ex.slug,
@@ -458,8 +337,10 @@ export const NewPlanModal: React.FC<NewPlanModalProps> = ({
         });
     };
 
-    const handleSavePlan = async () => {
-        if (isSubmitting) return;
+    /**
+     * Kiểm tra điều kiện tối thiểu một ngày tập, cập nhật lạc quan ngay vào store/storage rồi đóng hộp thoại.
+     */
+    const handleSavePlan = () => {
         const activeDaysCount = details.filter((d) => d.dayType !== 'REST').length;
         if (activeDaysCount === 0) {
             setFormError(t('workout.minOneWorkoutDayError'));
@@ -467,61 +348,55 @@ export const NewPlanModal: React.FC<NewPlanModalProps> = ({
         }
 
         const payload = buildPayloadForSubmit();
+        const store = useWorkoutStore.getState();
         setFormError(null);
-        setIsSubmitting(true);
-        try {
-            if (editingRoutine) {
-                await workoutService.updatePlan(editingRoutine, payload);
-                onPlanApplied('edit', payload.name);
-            } else {
-                await workoutService.createPlan(payload, { activate: false });
-                onPlanApplied('create', payload.name);
-            }
-            onClose();
-        } catch (err) {
-            setFormError(err instanceof Error ? err.message : 'Failed to save workout plan');
-        } finally {
-            setIsSubmitting(false);
+
+        if (editingRoutine) {
+            store.updatePlanOptimistic(editingRoutine, payload, {
+                success: t('workout.toastPlanUpdated', { name: payload.name }),
+                error: t('workout.toastActionError')
+            });
+        } else {
+            store.createPlanOptimistic(payload, {
+                success: t('workout.toastPlanCreated', { name: payload.name }),
+                error: t('workout.toastActionError')
+            }, { activate: false });
         }
+        onClose();
     };
 
-    const handleDuplicatePlan = async () => {
-        if (!editingRoutine || isSubmitting) return;
+    /**
+     * Nhân bản kế hoạch đang chỉnh sửa theo chế độ lạc quan rồi đóng hộp thoại ngay.
+     */
+    const handleDuplicatePlan = () => {
+        if (!editingRoutine) return;
         setFormError(null);
-        setIsSubmitting(true);
-        try {
-            const duplicated = await workoutService.duplicatePlan(
-                editingRoutine,
-                t('workout.copySuffix')
-            );
-            if (duplicated) {
-                onPlanApplied('duplicate', editingRoutine.name);
-                onClose();
+        useWorkoutStore.getState().duplicatePlanOptimistic(
+            editingRoutine,
+            t('workout.copySuffix'),
+            {
+                success: t('workout.toastPlanDuplicated', { name: editingRoutine.name }),
+                error: t('workout.toastActionError')
             }
-        } catch (err) {
-            setFormError(err instanceof Error ? err.message : 'Failed to duplicate workout plan');
-        } finally {
-            setIsSubmitting(false);
-        }
+        );
+        onClose();
     };
 
-    const handleConfirmDeletePlan = async () => {
-        if (!editingRoutine || isSubmitting) return;
+    /**
+     * Xóa kế hoạch đang chỉnh sửa theo chế độ lạc quan rồi đóng hộp thoại ngay.
+     */
+    const handleConfirmDeletePlan = () => {
+        if (!editingRoutine) return;
         setFormError(null);
-        setIsSubmitting(true);
-        try {
-            await workoutService.deletePlan(editingRoutine);
-            onPlanApplied('delete', editingRoutine.name);
-            onClose();
-        } catch (err) {
-            setFormError(err instanceof Error ? err.message : 'Failed to delete workout plan');
-        } finally {
-            setIsSubmitting(false);
-        }
+        useWorkoutStore.getState().deletePlanOptimistic(editingRoutine, {
+            success: t('workout.toastPlanDeleted', { name: editingRoutine.name }),
+            error: t('workout.toastActionError')
+        });
+        onClose();
     };
 
     return (
-        <div className="new-plan-modal-overlay" onClick={() => !isSubmitting && onClose()}>
+        <div className="new-plan-modal-overlay" onClick={onClose}>
             <div
                 className="new-plan-modal-dialog"
                 role="dialog"
@@ -529,7 +404,7 @@ export const NewPlanModal: React.FC<NewPlanModalProps> = ({
                 aria-labelledby="new-plan-modal-title"
                 onClick={(e) => e.stopPropagation()}
             >
-                {/* Header Modal */}
+                {/* Phần đầu hộp thoại */}
                 <div className="new-plan-modal-header">
                     <div className="header-title-box">
                         <div className="header-icon-wrap">
@@ -545,14 +420,13 @@ export const NewPlanModal: React.FC<NewPlanModalProps> = ({
                         type="button"
                         className="btn-close-modal"
                         onClick={onClose}
-                        disabled={isSubmitting}
                         aria-label={t('common.cancel')}
                     >
                         <X size={20} aria-hidden="true" />
                     </button>
                 </div>
 
-                {/* Body Modal */}
+                {/* Phần nội dung hộp thoại */}
                 <div className="new-plan-modal-body">
                     <div className="customize-plan-view">
                         {formError && (
@@ -609,7 +483,7 @@ export const NewPlanModal: React.FC<NewPlanModalProps> = ({
                             </div>
                         </div>
 
-                        {/* Tabs Buổi Tập Linh Hoạt */}
+                        {/* Thanh chọn từng buổi tập linh hoạt */}
                         <div className="modal-day-tabs">
                             {details.map((day, idx) => {
                                 const isRest = day.dayType === 'REST';
@@ -634,7 +508,7 @@ export const NewPlanModal: React.FC<NewPlanModalProps> = ({
                                         <span className="tab-day-status">
                                             {isRest
                                                 ? t('workout.dayTypeRestLabel')
-                                                : t('workout.exShort', { val: day.exercises.length })}
+                                                : t('workout.setsShort', { val: getTotalSets(day.exercises) })}
                                         </span>
                                     </button>
                                 );
@@ -932,23 +806,27 @@ export const NewPlanModal: React.FC<NewPlanModalProps> = ({
                                                 </div>
 
                                                 <div className="ex-quick-scroll-list">
-                                                    {filteredExercises.map((libEx) => (
-                                                        <div
-                                                            key={libEx.dbId ?? libEx.id}
-                                                            className="lib-ex-row"
-                                                            onClick={() => handleAddExercise(libEx)}
-                                                        >
-                                                            <div className="lib-ex-info">
-                                                                <span className="lib-ex-name">
-                                                                    {language === 'vi' ? libEx.nameVi : libEx.name}
-                                                                </span>
-                                                                <span className="lib-ex-muscle">
-                                                                    {t(`muscles.${libEx.targetMuscle}`) || libEx.targetMuscle} • {libEx.category}
-                                                                </span>
+                                                    {!hasLoadedExerciseCatalog && activeCatalog.length === 0 ? (
+                                                        <ExercisePickerSkeleton />
+                                                    ) : (
+                                                        filteredExercises.map((libEx) => (
+                                                            <div
+                                                                key={libEx.dbId ?? libEx.id}
+                                                                className="lib-ex-row"
+                                                                onClick={() => handleAddExercise(libEx)}
+                                                            >
+                                                                <div className="lib-ex-info">
+                                                                    <span className="lib-ex-name">
+                                                                        {language === 'vi' ? libEx.nameVi : libEx.name}
+                                                                    </span>
+                                                                    <span className="lib-ex-muscle">
+                                                                        {t(`muscles.${libEx.targetMuscle}`) || libEx.targetMuscle} • {libEx.category}
+                                                                    </span>
+                                                                </div>
+                                                                <Plus size={16} className="text-primary" />
                                                             </div>
-                                                            <Plus size={16} className="text-primary" />
-                                                        </div>
-                                                    ))}
+                                                        ))
+                                                    )}
                                                 </div>
                                             </div>
                                         )}
@@ -963,7 +841,7 @@ export const NewPlanModal: React.FC<NewPlanModalProps> = ({
                     </div>
                 </div>
 
-                {/* Footer Modal */}
+                {/* Phần chân hộp thoại */}
                 <div className="new-plan-modal-footer">
                     {isEditing && (
                         <div className="modal-footer-secondary-actions">
@@ -980,7 +858,6 @@ export const NewPlanModal: React.FC<NewPlanModalProps> = ({
                                         type="button"
                                         className="btn-modal-confirm-delete"
                                         onClick={handleConfirmDeletePlan}
-                                        disabled={isSubmitting}
                                     >
                                         <Check size={14} strokeWidth={2.75} aria-hidden="true" />
                                         <span>{t('workout.confirmYes')}</span>
@@ -989,7 +866,6 @@ export const NewPlanModal: React.FC<NewPlanModalProps> = ({
                                         type="button"
                                         className="btn-modal-cancel-delete"
                                         onClick={() => setConfirmingDelete(false)}
-                                        disabled={isSubmitting}
                                     >
                                         <X size={14} strokeWidth={2.5} aria-hidden="true" />
                                         <span>{t('workout.confirmNo')}</span>
@@ -1001,7 +877,6 @@ export const NewPlanModal: React.FC<NewPlanModalProps> = ({
                                         type="button"
                                         className="btn-modal-secondary-action"
                                         onClick={handleDuplicatePlan}
-                                        disabled={isSubmitting}
                                         title={t('workout.duplicatePlanTitle')}
                                         aria-label={t('workout.duplicatePlanTitle')}
                                     >
@@ -1012,7 +887,6 @@ export const NewPlanModal: React.FC<NewPlanModalProps> = ({
                                         type="button"
                                         className="btn-modal-danger-action"
                                         onClick={() => setConfirmingDelete(true)}
-                                        disabled={isSubmitting}
                                         title={t('workout.deletePlanTitle')}
                                         aria-label={t('workout.deletePlanTitle')}
                                     >
@@ -1029,7 +903,6 @@ export const NewPlanModal: React.FC<NewPlanModalProps> = ({
                             type="button"
                             className="btn-modal-cancel"
                             onClick={onClose}
-                            disabled={isSubmitting}
                         >
                             {t('common.cancel')}
                         </button>
@@ -1038,7 +911,6 @@ export const NewPlanModal: React.FC<NewPlanModalProps> = ({
                             type="button"
                             className="btn-modal-apply"
                             onClick={handleSavePlan}
-                            disabled={isSubmitting}
                         >
                             <Check size={18} aria-hidden="true" />
                             <span>{isEditing ? t('workout.savePlanChangesBtn') : t('workout.applyPlanBtn')}</span>

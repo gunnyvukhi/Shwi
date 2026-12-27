@@ -11,7 +11,7 @@ from .core import core_bp
 
 user_bp = Blueprint('user', __name__, url_prefix='/api/user')
 
-# Register all modular sub-blueprints onto user_bp
+# Đăng ký toàn bộ các nhóm route con vào user_bp
 user_bp.register_blueprint(profile_bp)
 user_bp.register_blueprint(body_bp)
 user_bp.register_blueprint(heart_rate_bp)

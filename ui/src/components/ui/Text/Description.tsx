@@ -3,7 +3,7 @@ import theme from '../../../config/theme';
 
 type MultiLineItem = { text?: React.ReactNode; color?: string };
 
-type DescriptionProps = React.HTMLAttributes<HTMLHeadingElement> & {
+type DescriptionProps = React.HTMLAttributes<HTMLParagraphElement> & {
     content?: React.ReactNode;
     multiLine?: Array<MultiLineItem>;
     fontSize?: string;
@@ -16,7 +16,12 @@ type DescriptionProps = React.HTMLAttributes<HTMLHeadingElement> & {
     mw?: string;
 };
 
-const Description = forwardRef<HTMLHeadingElement, DescriptionProps>(function Description(
+/**
+ * Hiển thị đoạn văn bản mô tả hỗ trợ một chuỗi hoặc nhiều dòng kèm màu sắc và căn lề tùy chỉnh.
+ * - Input: props chính gồm `content`, `multiLine`, kiểu chữ (`fontSize`, `lineHeight`, `tcolor`), khoảng cách lề và `ref` tới thẻ `<p>`.
+ * - Output: Thẻ đoạn văn bản `<p>` đã áp dụng kiểu hiển thị.
+ */
+const Description = forwardRef<HTMLParagraphElement, DescriptionProps>(function Description(
     { style, fontSize, lineHeight, tcolor, ml, mr, mt, mb, mw, content, multiLine = [] },
     ref,
 ) {

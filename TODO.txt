@@ -4,4 +4,9 @@ Update tính năng múi giờ
 
 Thêm chức năng tự động tính toán macro, calories
 Bổ sung hình ảnh và video hướng dẫn cho các bài tập trong thư viện Exercise
+Triển khai tính năng Skip buổi tập trong menu dấu 3 chấm của Workout Planner
+Giới hạn thời gian cho các buổi tập
+Cơ chế chuyển sang set tiếp theo ngay từ phần thông báo (không cần mở máy)
+Cải thiện cơ chế đánh dấu ngày đã tập / chưa tập, hỗ trợ trường hợp tập 2 buổi/ngày, và giữ lại menu dấu 3 chấm để tương tác cả với những ngày đã đánh dấu hoàn thành (completed)
+Phần My Plans đang hiển thị lệch Today, mặc định phải chọn Today
 

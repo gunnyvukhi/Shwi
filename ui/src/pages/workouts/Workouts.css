@@ -16,90 +16,10 @@
     }
 }
 
-.workouts-app-wrapper .card-panel {
-    border-radius: var(--radius-xl, 1.25rem);
-    border: 1px solid var(--border-color);
-    background-color: var(--bg-card);
-    padding: var(--space-5, 1.25rem);
-    box-shadow: var(--card-shadow);
-    -webkit-backdrop-filter: blur(8px);
-    backdrop-filter: blur(8px);
-    display: flex;
-    flex-direction: column;
-    transition: border-color var(--transition-fast), box-shadow var(--transition-base), transform var(--transition-base);
-}
-
-@media (min-width: 640px) {
-    .workouts-app-wrapper .card-panel {
-        padding: var(--space-6, 1.5rem);
-    }
-}
-
 /* Scroll Sections */
 .workouts-scroll-section {
     display: flex;
     flex-direction: column;
     gap: var(--space-5, 1.25rem);
     width: 100%;
-}
-
-.workouts-section-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: var(--space-4, 1rem);
-    padding-bottom: var(--space-3, 0.75rem);
-    border-bottom: 1px solid var(--border-color);
-}
-
-.section-title-wrap {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3, 0.75rem);
-}
-
-.section-icon-badge {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 2.625rem;
-    height: 2.625rem;
-    border-radius: var(--radius-md, 0.75rem);
-    background: var(--primary-tint);
-    border: 1px solid var(--primary-border);
-    flex-shrink: 0;
-}
-
-.section-icon-badge.bg-rose-tint {
-    background: var(--accent-rose-bg);
-    border-color: var(--accent-rose-border);
-}
-
-.text-danger {
-    color: var(--danger);
-}
-
-.workouts-section-title {
-    font-family: var(--font-display);
-    font-size: 1.65rem;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: -0.01em;
-    margin: 0;
-    color: var(--text-main);
-    line-height: 1.1;
-}
-
-.workouts-section-subtitle {
-    font-size: 0.875rem;
-    color: var(--text-muted);
-    margin: 0.2rem 0 0 0;
-}
-
-.workouts-section-divider {
-    height: 1px;
-    background: linear-gradient(90deg, transparent 0%, var(--border-color) 20%, var(--border-color) 80%, transparent 100%);
-    margin: var(--space-6, 1.5rem) 0;
-    opacity: 0.85;
 }

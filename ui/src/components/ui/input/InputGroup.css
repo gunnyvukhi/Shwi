@@ -17,13 +17,13 @@
   border-radius: 0.625rem;
   outline: none;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
-  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  border: 1.5px solid #60626e;
   font-size: 0.95rem;
 }
 
 .text-input:focus {
-  border-color: #38bdf8;
-  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
+  border-color: #52a8d8;
+  box-shadow: 0 0 0 3px rgba(82, 168, 216, 0.16);
 }
 
 .input-wrap {

@@ -1,4 +1,5 @@
-import { useState, useMemo } from 'react';
+import { useMemo } from 'react';
+import { Dumbbell } from 'lucide-react';
 import {
     AreaChart,
     Area,
@@ -10,85 +11,20 @@ import {
 } from 'recharts';
 import './PRChart.css';
 import { useLanguage } from '../../../context/LanguageContext';
+import { useUiPrefsStore } from '../../../store/useUiPrefsStore';
+import { useWorkoutStore } from '../../../store/useWorkoutStore';
+import type { PrExerciseId } from '../../../utils/uiPrefsStorage';
+import { formatShortDayMonth } from '../../../utils/dateUtils';
+import type { ApiWorkoutLog } from '../../../types/workout';
 
-// ─── Types ───────────────────────────────────────────────────────────────────
-
-type Exercise = 'Bench Press' | 'Squat' | 'Deadlift' | 'Lat Pulldown';
+type Exercise = PrExerciseId;
 
 interface PRDataPoint {
-    date: string;    // Nhãn trục X
-    weight: number;  // Khối lượng tạ (kg)
-    isPR?: boolean;  // Điểm phá kỷ lục (tự động tính toán)
+    date: string;
+    isoDate: string;
+    weight: number;
+    isPR?: boolean;
 }
-
-// ─── Mock Data ────────────────────────────────────────────────────────────────
-
-const PR_DATA: Record<Exercise, { data: PRDataPoint[]; currentPR: number; prDelta: number }> = {
-    'Bench Press': {
-        currentPR: 105,
-        prDelta: 5,
-        data: [
-            { date: '01/06', weight: 80 },
-            { date: '15/06', weight: 85 },
-            { date: '01/07', weight: 82 },
-            { date: '20/07', weight: 90 },
-            { date: '05/08', weight: 90 },
-            { date: '25/08', weight: 95 },
-            { date: '10/09', weight: 95 },
-            { date: '01/10', weight: 100 },
-            { date: '15/10', weight: 100 },
-            { date: '28/10', weight: 105 },
-        ],
-    },
-    'Squat': {
-        currentPR: 140,
-        prDelta: 10,
-        data: [
-            { date: '01/06', weight: 100 },
-            { date: '18/06', weight: 110 },
-            { date: '05/07', weight: 110 },
-            { date: '22/07', weight: 120 },
-            { date: '08/08', weight: 120 },
-            { date: '28/08', weight: 130 },
-            { date: '15/09', weight: 130 },
-            { date: '05/10', weight: 140 },
-            { date: '20/10', weight: 140 },
-            { date: '28/10', weight: 140 },
-        ],
-    },
-    'Deadlift': {
-        currentPR: 160,
-        prDelta: 7.5,
-        data: [
-            { date: '01/06', weight: 120 },
-            { date: '10/06', weight: 130 },
-            { date: '02/07', weight: 130 },
-            { date: '18/07', weight: 140 },
-            { date: '05/08', weight: 140 },
-            { date: '20/08', weight: 147.5 },
-            { date: '08/09', weight: 147.5 },
-            { date: '25/09', weight: 152.5 },
-            { date: '12/10', weight: 152.5 },
-            { date: '28/10', weight: 160 },
-        ],
-    },
-    'Lat Pulldown': {
-        currentPR: 85,
-        prDelta: 2.5,
-        data: [
-            { date: '01/06', weight: 65 },
-            { date: '20/06', weight: 70 },
-            { date: '08/07', weight: 70 },
-            { date: '28/07', weight: 75 },
-            { date: '15/08', weight: 75 },
-            { date: '03/09', weight: 80 },
-            { date: '22/09', weight: 80 },
-            { date: '10/10', weight: 82.5 },
-            { date: '22/10', weight: 82.5 },
-            { date: '28/10', weight: 85 },
-        ],
-    },
-};
 
 const EXERCISES: { id: Exercise; key: string }[] = [
     { id: 'Bench Press', key: 'exerciseBenchPress' },
@@ -97,7 +33,83 @@ const EXERCISES: { id: Exercise; key: string }[] = [
     { id: 'Lat Pulldown', key: 'exerciseLatPulldown' },
 ];
 
-// ─── Custom Tooltip ───────────────────────────────────────────────────────────
+/**
+ * Kiểm tra xem tên/slug bài tập từ nhật ký có khớp với một trong 4 bài chính theo dõi PR hay không.
+ */
+function matchesTrackedExercise(target: Exercise, name: string, slug: string): boolean {
+    const haystack = `${name} ${slug}`.toLowerCase().replace(/[_-]+/g, ' ');
+    switch (target) {
+        case 'Bench Press':
+            return haystack.includes('bench press') && !haystack.includes('dumbbell') && !haystack.includes('decline');
+        case 'Squat':
+            return haystack.includes('squat') && !haystack.includes('split') && !haystack.includes('jump');
+        case 'Deadlift':
+            return haystack.includes('deadlift') && !haystack.includes('romanian') && !haystack.includes('stiff');
+        case 'Lat Pulldown':
+            return haystack.includes('lat pulldown') || haystack.includes('pulldown');
+        default:
+            return false;
+    }
+}
+
+/**
+ * Trích xuất chuỗi điểm tiến độ mức tạ cao nhất theo từng ngày cho bài tập đang chọn từ lịch sử buổi tập.
+ */
+function buildExercisePrSeries(
+    logs: ApiWorkoutLog[],
+    target: Exercise
+): { points: PRDataPoint[]; currentPR: number; prDelta: number } {
+    const bestByDate = new Map<string, number>();
+
+    for (const log of logs) {
+        const rawDate = (log.workoutDate || log.createdAt || '').slice(0, 10);
+        if (!rawDate || !/^\d{4}-\d{2}-\d{2}$/.test(rawDate)) continue;
+        const details = Array.isArray(log.details) ? log.details : [];
+
+        for (const d of details) {
+            const weight = typeof d.weightKg === 'number' ? d.weightKg : 0;
+            if (!Number.isFinite(weight) || weight <= 0) continue;
+            const exName = d.exercise?.name || '';
+            const exSlug = d.exercise?.slug || '';
+            if (!matchesTrackedExercise(target, exName, exSlug)) continue;
+
+            const prev = bestByDate.get(rawDate);
+            if (prev === undefined || weight > prev) {
+                bestByDate.set(rawDate, Number(weight.toFixed(1)));
+            }
+        }
+    }
+
+    const sortedDates = Array.from(bestByDate.keys()).sort();
+    if (sortedDates.length === 0) {
+        return { points: [], currentPR: 0, prDelta: 0 };
+    }
+
+    const rawPoints: PRDataPoint[] = sortedDates.slice(-12).map((iso) => ({
+        isoDate: iso,
+        date: formatShortDayMonth(iso),
+        weight: bestByDate.get(iso)!,
+    }));
+
+    const maxWeight = Math.max(...rawPoints.map((p) => p.weight));
+    const prIndex = rawPoints.findIndex((p) => p.weight === maxWeight);
+    const points = rawPoints.map((item, idx) => ({
+        ...item,
+        isPR: idx === prIndex,
+    }));
+
+    let prDelta = 0;
+    if (prIndex > 0) {
+        const prevMax = Math.max(...rawPoints.slice(0, prIndex).map((p) => p.weight));
+        prDelta = Number((maxWeight - prevMax).toFixed(1));
+    }
+
+    return {
+        points,
+        currentPR: maxWeight,
+        prDelta,
+    };
+}
 
 interface CustomTooltipProps {
     active?: boolean;
@@ -105,6 +117,11 @@ interface CustomTooltipProps {
     label?: string;
 }
 
+/**
+ * Tooltip hiển thị ngày, mức tạ và huy hiệu kỷ lục cá nhân tại điểm dữ liệu đang xem.
+ * - Input: props tooltip từ Recharts gồm trạng thái hiển thị, dữ liệu điểm đo và nhãn ngày.
+ * - Output: Giao diện tooltip chi tiết hoặc null khi không trỏ chuột vào điểm nào.
+ */
 function CustomTooltip({ active, payload, label }: CustomTooltipProps) {
     const { t } = useLanguage();
     if (!active || !payload?.length) return null;
@@ -125,54 +142,48 @@ function CustomTooltip({ active, payload, label }: CustomTooltipProps) {
     );
 }
 
-// ─── PRChart Component ────────────────────────────────────────────────────────
-
+/**
+ * Biểu đồ vùng theo dõi tiến độ mức tạ cao nhất (PR) theo thời gian dựa trên nhật ký tập thực tế.
+ * - Input: Không có.
+ * - Output: Giao diện biểu đồ PR kèm thanh chọn bài tập và mức kỷ lục hiện tại.
+ */
 export default function PRChart() {
     const { t } = useLanguage();
-    const [activeExercise, setActiveExercise] = useState<Exercise>('Bench Press');
+    const activeExercise = useUiPrefsStore((s) => s.dashboardPrExercise);
+    const setActiveExercise = useUiPrefsStore((s) => s.setDashboardPrExercise);
+    const completedWorkouts = useWorkoutStore((s) => s.completedWorkouts);
 
-    const exerciseConfig = PR_DATA[activeExercise];
-    const { currentPR, prDelta } = exerciseConfig;
+    const { points: chartData, currentPR, prDelta } = useMemo(
+        () => buildExercisePrSeries(completedWorkouts, activeExercise),
+        [completedWorkouts, activeExercise]
+    );
+
     const deltaSign = prDelta >= 0 ? '+' : '';
-
-    // Tự động tính toán điểm kỷ lục (isPR) duy nhất cho bài tập đang chọn
-    const chartData = useMemo<PRDataPoint[]>(() => {
-        const rawData = exerciseConfig.data;
-        if (!rawData.length) return [];
-
-        // Tìm mức tạ cao nhất trong toàn bộ lịch sử
-        const maxWeight = Math.max(...rawData.map((d) => d.weight));
-
-        // Điểm đầu tiên đạt mức tạ cao nhất này là kỷ lục (chỉ duy nhất 1 điểm isPR)
-        const prIndex = rawData.findIndex((d) => d.weight === maxWeight);
-
-        return rawData.map((item, index) => ({
-            ...item,
-            isPR: index === prIndex,
-        }));
-    }, [exerciseConfig.data]);
 
     return (
         <div className="prc-panel card-panel">
-            {/* ── Header ── */}
+            {/* ── Phần đầu biểu đồ ── */}
             <div className="prc-header">
-                {/* Left: Title + subtitle */}
+                {/* Bên trái: Tiêu đề và mức kỷ lục hiện tại */}
                 <div className="prc-header-left">
                     <h2 className="prc-title">
-                        {t('dashboard.prProgressTitle')} <span className="prc-title-accent">{t('dashboard.prProgressHighlight')}</span>
+                        {t('dashboard.prProgressTitle')}{' '}
+                        <span className="prc-title-accent">{t('dashboard.prProgressHighlight')}</span>
                     </h2>
                     <p className="prc-subtitle">
                         {t('dashboard.prEstimated1RM')}
                         <span className="prc-subtitle-sep">•</span>
                         {t('dashboard.prCurrentRecord')}:&nbsp;
                         <span className="prc-pr-badge">
-                            {currentPR} kg
-                            <span className="prc-pr-delta">&nbsp;({deltaSign}{prDelta}kg)</span>
+                            {currentPR > 0 ? `${currentPR} kg` : '--'}
+                            {currentPR > 0 && prDelta !== 0 && (
+                                <span className="prc-pr-delta">&nbsp;({deltaSign}{prDelta}kg)</span>
+                            )}
                         </span>
                     </p>
                 </div>
 
-                {/* Right: Segmented Control */}
+                {/* Bên phải: Thanh chọn bài tập */}
                 <div className="prc-seg-control" role="tablist" aria-label={t('dashboard.prSelectExercise')}>
                     {EXERCISES.map((ex) => (
                         <button
@@ -189,68 +200,74 @@ export default function PRChart() {
                 </div>
             </div>
 
-            {/* ── Chart ── */}
+            {/* ── Khu vực vẽ biểu đồ ── */}
             <div className="prc-chart-wrap">
-                <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={chartData} margin={{ top: 18, right: 12, left: -18, bottom: 0 }}>
-                        <defs>
-                            <linearGradient id="prcGrad" x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="0%" stopColor="var(--primary)" stopOpacity={0.35} />
-                                <stop offset="90%" stopColor="var(--primary)" stopOpacity={0} />
-                            </linearGradient>
-                        </defs>
+                {chartData.length === 0 ? (
+                    <div className="prc-empty-state">
+                        <Dumbbell size={26} aria-hidden="true" />
+                        <p>{t('dashboard.prNoData')}</p>
+                    </div>
+                ) : (
+                    <ResponsiveContainer width="100%" height="100%">
+                        <AreaChart data={chartData} margin={{ top: 18, right: 12, left: -18, bottom: 0 }}>
+                            <defs>
+                                <linearGradient id="prcGrad" x1="0" y1="0" x2="0" y2="1">
+                                    <stop offset="0%" stopColor="var(--primary)" stopOpacity={0.22} />
+                                    <stop offset="90%" stopColor="var(--primary)" stopOpacity={0} />
+                                </linearGradient>
+                            </defs>
 
-                        <CartesianGrid
-                            strokeDasharray="3 3"
-                            stroke="var(--grid-line)"
-                            vertical={false}
-                        />
-                        <XAxis
-                            dataKey="date"
-                            stroke="var(--chart-text)"
-                            fontSize={11}
-                            tickLine={false}
-                            axisLine={false}
-                        />
-                        <YAxis
-                            stroke="var(--chart-text)"
-                            fontSize={11}
-                            tickLine={false}
-                            axisLine={false}
-                            domain={['dataMin - 5', 'dataMax + 5']}
-                            tickFormatter={(v: number) => `${v}`}
-                        />
-                        <Tooltip
-                            content={<CustomTooltip />}
-                            cursor={{ stroke: 'var(--primary)', strokeWidth: 1, strokeDasharray: '4 4' }}
-                        />
-                        <Area
-                            type="monotone"
-                            dataKey="weight"
-                            stroke="var(--primary)"
-                            strokeWidth={3}
-                            fill="url(#prcGrad)"
-                            fillOpacity={1}
-                            dot={{
-                                fill: 'var(--primary)',
-                                stroke: 'none',
-                                strokeWidth: 0,
-                                r: 3,
-                            }}
-                            activeDot={{
-                                r: 6,
-                                fill: 'var(--primary)',
-                                stroke: 'var(--bg-card-solid)',
-                                strokeWidth: 2.5,
-                            }}
-                            isAnimationActive={true}
-                            animationDuration={500}
-                            animationEasing="ease-out"
-                        />
-                    </AreaChart>
-                </ResponsiveContainer>
+                            <CartesianGrid
+                                strokeDasharray="3 3"
+                                stroke="var(--grid-line)"
+                                vertical={false}
+                            />
+                            <XAxis
+                                dataKey="date"
+                                stroke="var(--chart-text)"
+                                fontSize={11}
+                                tickLine={false}
+                                axisLine={false}
+                            />
+                            <YAxis
+                                stroke="var(--chart-text)"
+                                fontSize={11}
+                                tickLine={false}
+                                axisLine={false}
+                                domain={['dataMin - 5', 'dataMax + 5']}
+                                tickFormatter={(v: number) => `${v}`}
+                            />
+                            <Tooltip
+                                content={<CustomTooltip />}
+                                cursor={{ stroke: 'var(--primary)', strokeWidth: 1, strokeDasharray: '4 4' }}
+                            />
+                            <Area
+                                type="monotone"
+                                dataKey="weight"
+                                stroke="var(--primary)"
+                                strokeWidth={3}
+                                fill="url(#prcGrad)"
+                                fillOpacity={1}
+                                dot={{
+                                    fill: 'var(--primary)',
+                                    stroke: 'none',
+                                    strokeWidth: 0,
+                                    r: 3,
+                                }}
+                                activeDot={{
+                                    r: 6,
+                                    fill: 'var(--primary)',
+                                    stroke: 'var(--bg-card-solid)',
+                                    strokeWidth: 2.5,
+                                }}
+                                isAnimationActive={true}
+                                animationDuration={500}
+                                animationEasing="ease-out"
+                            />
+                        </AreaChart>
+                    </ResponsiveContainer>
+                )}
             </div>
         </div>
     );
 }
-

@@ -3,7 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { PATHS } from '../../routes/paths';
 import { authService } from '../../services/authService';
 
-import "./ForgotPassword.css";
+import type { AuthResponse } from '../../types/auth';
+import '../login/Login.css';
 import theme from "../../config/theme";
 import LeftLoginBox from "../../components/ui/box/LeftLoginBox";
 import Title from "../../components/ui/Text/Title";
@@ -17,6 +18,11 @@ import ShwiIcon from "../../components/ui/icon/ShwiIcon";
 import { useAuthStore } from '../../store/useAuthStore';
 import { useLanguage } from "../../context/LanguageContext";
 
+/**
+ * Trang quên mật khẩu cho phép nhập email để nhận mã OTP đặt lại mật khẩu.
+ * - Input: Không có
+ * - Output: Giao diện yêu cầu khôi phục mật khẩu và modal xác thực OTP
+ */
 export default function ForgotPassword() {
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
@@ -26,6 +32,11 @@ export default function ForgotPassword() {
   const navigate = useNavigate();
   const { t } = useLanguage();
 
+  /**
+   * Xử lý gửi biểu mẫu yêu cầu đặt lại mật khẩu qua email.
+   * - Input: Sự kiện gửi biểu mẫu (React.FormEvent)
+   * - Output: Không trả về (mở modal OTP hoặc chuyển sang trang đặt lại mật khẩu)
+   */
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -44,14 +55,19 @@ export default function ForgotPassword() {
       } else {
         navigate(`${PATHS.RESET_PASSWORD}?email=${encodeURIComponent(email)}`);
       }
-    } catch (err: any) {
-      setError(err.message || t('forgotPassword.failedDefault'));
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : t('forgotPassword.failedDefault'));
     } finally {
       setLoading(false);
     }
   };
 
-  const handleOtpSuccess = (data: any) => {
+  /**
+   * Xử lý sau khi xác thực OTP thành công.
+   * - Input: Dữ liệu phản hồi xác thực (AuthResponse)
+   * - Output: Không trả về (đóng modal, lưu phiên đăng nhập nếu có hoặc chuyển trang)
+   */
+  const handleOtpSuccess = (data: AuthResponse) => {
     setShowOtpModal(false);
     if (data.user && data.token) {
       useAuthStore.getState().setAuth(data.user, data.token);
@@ -63,15 +79,15 @@ export default function ForgotPassword() {
 
   return (
     <div className="login-wrapper" style={{ backgroundColor: theme.colors.background, position: 'relative' }}>
-      {/* Top right language toggle switcher */}
+      {/* Nút chuyển ngôn ngữ ở góc trên bên phải */}
       <div style={{ position: 'absolute', top: '24px', right: '24px', zIndex: 20 }}>
         <LanguageToggle />
       </div>
 
-      {/* Left panel — gym photo */}
+      {/* Khung bên trái — ảnh phòng tập */}
       <LeftLoginBox />
 
-      {/* Right panel — login form */}
+      {/* Khung bên phải — biểu mẫu quên mật khẩu */}
       <div className="right-panel">
         <ShwiIcon size={22} mobile />
         <div className="form-wrapper">
@@ -95,19 +111,12 @@ export default function ForgotPassword() {
 
           <form onSubmit={handleSubmit} className="login-form">
             {error && (
-              <div style={{
-                padding: '0.75rem 1rem',
-                backgroundColor: 'rgba(239, 68, 68, 0.1)',
-                border: '1px solid #ef4444',
-                borderRadius: '8px',
-                color: '#ef4444',
-                fontSize: '0.85rem',
-              }}>
+              <div className="auth-error-banner" role="alert">
                 {error}
               </div>
             )}
 
-            {/* Email */}
+            {/* Ô nhập email */}
             <InputGroup
               id={"email"}
               label={t('login.emailLabel')}
@@ -117,23 +126,23 @@ export default function ForgotPassword() {
               onChange={(e) => setEmail(e)}
             />
 
-            {/* Submit */}
+            {/* Nút gửi yêu cầu */}
             <SubmitButton
               label={loading ? t('common.sendingOtp') : t('forgotPassword.submitBtn')}
               disabled={loading}
             />
 
-            {/* Divider */}
+            {/* Đường phân cách */}
             <div className="divider-group">
               <div className="divider-line" />
               <span className="divider-text">{t('common.or')}</span>
               <div className="divider-line" />
             </div>
 
-            {/* Social logins */}
+            {/* Nút đăng nhập qua mạng xã hội */}
             <div className="social-group">
-              <SocialButton name="Google" />
-              <SocialButton name="Apple" />
+              <SocialButton name="Google" onError={setError} />
+              <SocialButton name="Apple" onError={setError} />
             </div>
           </form>
 

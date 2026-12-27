@@ -8,6 +8,7 @@
     z-index: 100;
     border-bottom: 1px solid var(--border-color);
     background-color: var(--nav-bg);
+    box-shadow: var(--nav-shadow, none);
     -webkit-backdrop-filter: blur(12px);
     backdrop-filter: blur(12px);
 }
@@ -110,8 +111,8 @@
 
 .icon-btn:hover {
     color: var(--text-main);
-    background-color: var(--bg-elevated, var(--bg-card));
-    border-color: var(--border-color);
+    background-color: var(--bg-hover, var(--bg-elevated));
+    border-color: var(--border-strong, var(--border-color));
     transform: translateY(-1px);
 }
 
@@ -137,6 +138,20 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
+    display: block;
+}
+
+.avatar-btn-initials {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    background: var(--bg-elevated, var(--bg-card-solid));
+    color: var(--text-main);
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
 }
 
 /* User Dropdown Menu */
@@ -149,7 +164,7 @@
     border: 1px solid var(--border-color);
     background-color: var(--bg-card-solid);
     padding: var(--space-2, 0.5rem);
-    box-shadow: var(--card-shadow), 0 16px 32px -8px rgba(0, 0, 0, 0.35);
+    box-shadow: var(--popover-shadow, var(--card-shadow));
     z-index: 120;
     animation: fadeIn 0.15s ease-out;
 }
@@ -167,7 +182,7 @@
 }
 
 .dropdown-header:hover {
-    background-color: var(--bg-elevated, var(--bg-main));
+    background-color: var(--bg-hover, var(--bg-elevated));
 }
 
 .dropdown-header p {
@@ -215,7 +230,7 @@
 }
 
 .dropdown-item:hover {
-    background-color: var(--bg-elevated, var(--bg-main));
+    background-color: var(--bg-hover, var(--bg-elevated));
 }
 
 .dropdown-item.danger {
@@ -224,4 +239,69 @@
 
 .dropdown-item.danger:hover {
     background-color: var(--accent-rose-bg, rgba(248, 113, 113, 0.12));
+}
+
+/* Offline & Background Sync Status Pill */
+.header-sync-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 2rem;
+    padding: 0.25rem 0.65rem;
+    border-radius: var(--radius-pill, 9999px);
+    border: 1px solid var(--border-strong);
+    background-color: var(--bg-elevated);
+    color: var(--text-main);
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.header-sync-pill:disabled {
+    cursor: default;
+}
+
+.header-sync-pill.is-offline {
+    border-color: var(--accent-amber, #fbbf24);
+    color: var(--accent-amber, #fbbf24);
+}
+
+.header-sync-pill.is-pending:hover:not(:disabled) {
+    background-color: var(--bg-hover);
+    border-color: var(--primary);
+}
+
+.header-sync-pill:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+}
+
+.header-sync-text {
+    white-space: nowrap;
+}
+
+.sync-spin {
+    animation: headerSyncSpin 1s linear infinite;
+}
+
+@keyframes headerSyncSpin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+@media (max-width: 639px) {
+    .header-sync-pill {
+        padding: 0.25rem 0.5rem;
+    }
+
+    .header-sync-text {
+        display: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sync-spin {
+        animation: none;
+    }
 }

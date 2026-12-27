@@ -1,6 +1,5 @@
 import os
 import smtplib
-import random
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from dotenv import load_dotenv
@@ -8,19 +7,24 @@ from dotenv import load_dotenv
 load_dotenv()
 
 SMTP_SERVER = os.getenv('EMAIL_HOST', 'smtp.gmail.com')
-SMTP_PORT = int(os.getenv('EMAIL_PORT', 587))
+SMTP_PORT = int(os.getenv('EMAIL_PORT') or 587)
 EMAIL_USER = os.getenv('EMAIL_HOST_USER', '').strip()
 EMAIL_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '').strip()
 
-def generate_otp() -> str:
-    """Generate a random 6-digit OTP code."""
-    return f"{random.randint(100000, 999999)}"
+def _is_dev_console_otp_allowed() -> bool:
+    env_name = os.getenv('ENV_NAME', 'DEV').strip().upper() or 'DEV'
+    is_debug = os.getenv('DEBUG', '').strip().lower() in ('1', 'true', 'yes')
+    return env_name != 'PROD' and is_debug
+
 
 def send_otp_email(to_email: str, otp_code: str, purpose: str = 'email_verification') -> bool:
+    """Gửi email chứa mã OTP tới người nhận qua SMTP (chỉ in OTP ở chế độ DEV + DEBUG khi thiếu SMTP).
+
+    Input: to_email (email người nhận), otp_code (mã OTP 6 chữ số), purpose (mục đích xác thực email hoặc đặt lại mật khẩu).
+    Output: True nếu gửi SMTP thành công (hoặc in console ở DEV), False nếu không hợp lệ hoặc gửi lỗi.
     """
-    Send an OTP email to the recipient via SMTP.
-    Fallback to console logging if SMTP fails or is not configured.
-    """
+    if not to_email or '\r' in to_email or '\n' in to_email:
+        return False
     subject_title = "Verify Your Email Address" if purpose == 'email_verification' else "Password Reset OTP Code"
     header_title = "Welcome to Shwi Gym!" if purpose == 'email_verification' else "Password Reset Request"
     body_intro = (
@@ -62,18 +66,16 @@ def send_otp_email(to_email: str, otp_code: str, purpose: str = 'email_verificat
     </html>
     """
 
-    print(f"\n==========================================")
-    print(f"[OTP GENERATED] To: {to_email} | Purpose: {purpose}")
-    print(f"[OTP CODE]: {otp_code}")
-    print(f"==========================================\n")
-
     if not EMAIL_USER or not EMAIL_PASSWORD:
-        print("[SMTP Notice] EMAIL_HOST_USER or EMAIL_HOST_PASSWORD not set. Using console OTP logging.")
-        return True
+        if _is_dev_console_otp_allowed():
+            print(f"\n[DEV OTP] To: {to_email} | Purpose: {purpose} | Code: {otp_code}\n")
+        else:
+            print("[SMTP Notice] EMAIL_HOST_USER or EMAIL_HOST_PASSWORD not set. Email delivery skipped.")
+        return _is_dev_console_otp_allowed()
 
     try:
         msg = MIMEMultipart("alternative")
-        msg["Subject"] = f"[{otp_code}] {subject_title} - Shwi Gym"
+        msg["Subject"] = f"{subject_title} - Shwi Gym"
         msg["From"] = f"Shwi Gym <{EMAIL_USER}>"
         msg["To"] = to_email
 
@@ -84,10 +86,12 @@ def send_otp_email(to_email: str, otp_code: str, purpose: str = 'email_verificat
             server.starttls()
             server.login(EMAIL_USER, EMAIL_PASSWORD)
             server.sendmail(EMAIL_USER, to_email, msg.as_string())
-        
+
         print(f"[SMTP Success] OTP Email successfully delivered to {to_email}")
         return True
 
     except Exception as e:
-        print(f"[SMTP Warning] Could not send email via SMTP ({e}). OTP code logged to console above.")
+        if _is_dev_console_otp_allowed():
+            print(f"[DEV OTP FALLBACK] To: {to_email} | Purpose: {purpose} | Code: {otp_code}")
+        print(f"[SMTP Warning] Could not send email via SMTP ({type(e).__name__}).")
         return False

@@ -4,7 +4,6 @@ export interface AuthResponse {
     message: string;
     token?: string;
     user?: User;
-    resetToken?: string;
     requireOtp?: boolean;
     requireVerification?: boolean;
     email?: string;

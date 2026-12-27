@@ -1,9 +1,10 @@
-import { useState, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { PATHS } from '../../routes/paths';
 import { authService } from '../../services/authService';
 import { useAuthStore } from '../../store/useAuthStore';
 
+import '../login/Login.css';
 import theme from "../../config/theme";
 import LeftLoginBox from "../../components/ui/box/LeftLoginBox";
 import ShwiIcon from "../../components/ui/icon/ShwiIcon";
@@ -15,10 +16,18 @@ import SubmitButton from "../../components/ui/button/SubmitButton";
 import LanguageToggle from "../../components/ui/button/LanguageToggle";
 import { useLanguage } from "../../context/LanguageContext";
 
+/**
+ * Trang đặt lại mật khẩu mới bằng mã OTP được nhập hoặc lấy sẵn từ URL.
+ * - Input: Không có
+ * - Output: Giao diện biểu mẫu nhập OTP và mật khẩu mới
+ */
 export default function ResetPassword() {
-  const [searchParams] = useSearchParams();
-  const [email, setEmail] = useState("");
-  const [otp, setOtp] = useState("");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [email, setEmail] = useState(() => searchParams.get("email") || "");
+  const [otp, setOtp] = useState(() => searchParams.get("otp") || searchParams.get("token") || "");
+  const [isPreFilled] = useState(() =>
+    Boolean(searchParams.get("email") && (searchParams.get("otp") || searchParams.get("token")))
+  );
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -27,22 +36,37 @@ export default function ResetPassword() {
 
   const navigate = useNavigate();
   const { t } = useLanguage();
+  const redirectTimerRef = useRef<number | null>(null);
 
-  const isPreFilled = Boolean(searchParams.get("email") && (searchParams.get("otp") || searchParams.get("token")));
+  // Xóa email/otp/token khỏi thanh URL ngay khi nạp trang để không lộ qua lịch sử hoặc Referer
+  useEffect(() => {
+    if (searchParams.has("email") || searchParams.has("otp") || searchParams.has("token")) {
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
 
   useEffect(() => {
-    const emailParam = searchParams.get("email");
-    const otpParam = searchParams.get("otp") || searchParams.get("token");
+    return () => {
+      if (redirectTimerRef.current !== null) {
+        window.clearTimeout(redirectTimerRef.current);
+      }
+    };
+  }, []);
 
-    if (emailParam) setEmail(emailParam);
-    if (otpParam) setOtp(otpParam);
-  }, [searchParams]);
-
+  /**
+   * Kiểm tra OTP, mật khẩu mới và gửi yêu cầu đặt lại mật khẩu.
+   * - Input: Sự kiện gửi biểu mẫu (React.FormEvent)
+   * - Output: Không trả về (hiển thị thông báo kết quả và hẹn giờ chuyển trang)
+   */
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setSuccessMsg(null);
 
+    if (!email.trim()) {
+      setError(t('forgotPassword.emailRequired'));
+      return;
+    }
     if (!otp.trim()) {
       setError(t('resetPassword.otpRequired'));
       return;
@@ -64,16 +88,16 @@ export default function ResetPassword() {
 
       if (res.user && res.token) {
         useAuthStore.getState().setAuth(res.user, res.token);
-        setTimeout(() => {
+        redirectTimerRef.current = window.setTimeout(() => {
           navigate(PATHS.DASHBOARD);
         }, 800);
       } else {
-        setTimeout(() => {
+        redirectTimerRef.current = window.setTimeout(() => {
           navigate(PATHS.LOGIN);
         }, 1500);
       }
-    } catch (err: any) {
-      setError(err.message || t('resetPassword.passwordsDoNotMatch'));
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : t('forgotPassword.failedDefault'));
     } finally {
       setLoading(false);
     }
@@ -81,7 +105,7 @@ export default function ResetPassword() {
 
   return (
     <div className="login-wrapper" style={{ backgroundColor: theme.colors.background, position: 'relative' }}>
-      {/* Top right language toggle switcher */}
+      {/* Nút chuyển ngôn ngữ ở góc trên bên phải */}
       <div style={{ position: 'absolute', top: '24px', right: '24px', zIndex: 20 }}>
         <LanguageToggle />
       </div>
@@ -110,34 +134,18 @@ export default function ResetPassword() {
 
           <form onSubmit={handleSubmit} className="login-form">
             {error && (
-              <div style={{
-                padding: '0.75rem 1rem',
-                backgroundColor: 'rgba(239, 68, 68, 0.1)',
-                border: '1px solid #ef4444',
-                borderRadius: '8px',
-                color: '#ef4444',
-                fontSize: '0.85rem',
-                marginBottom: '1rem'
-              }}>
+              <div className="auth-error-banner" role="alert">
                 {error}
               </div>
             )}
 
             {successMsg && (
-              <div style={{
-                padding: '0.75rem 1rem',
-                backgroundColor: 'rgba(56, 189, 248, 0.1)',
-                border: '1px solid #38bdf8',
-                borderRadius: '8px',
-                color: '#38bdf8',
-                fontSize: '0.85rem',
-                marginBottom: '1rem'
-              }}>
+              <div className="auth-success-banner" role="status">
                 {successMsg}
               </div>
             )}
 
-            {/* Email & OTP (Hidden if already pre-filled from modal/URL) */}
+            {/* Email & OTP (ẩn nếu đã có sẵn từ modal hoặc URL) */}
             {!isPreFilled && (
               <>
                 <InputGroup
@@ -159,14 +167,14 @@ export default function ResetPassword() {
               </>
             )}
 
-            {/* New Password */}
+            {/* Ô nhập mật khẩu mới */}
             <PasswordInputGroup
               password={newPassword}
               setPassword={(e) => setNewPassword(e)}
               showForgotPassword={false}
             />
 
-            {/* Confirm Password */}
+            {/* Ô xác nhận lại mật khẩu */}
             <div style={{ marginBottom: '1.25rem' }}>
               <label style={{ display: 'block', fontSize: '0.85rem', color: theme.colors.text2, marginBottom: '0.4rem' }}>
                 {t('resetPassword.confirmPasswordLabel')}
@@ -192,7 +200,7 @@ export default function ResetPassword() {
               />
             </div>
 
-            {/* Submit */}
+            {/* Nút xác nhận đặt lại mật khẩu */}
             <SubmitButton
               label={loading ? t('common.resetting') : t('resetPassword.submitBtn')}
               disabled={loading}

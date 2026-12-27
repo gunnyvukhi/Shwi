@@ -35,8 +35,8 @@
 .human-body svg path,
 .human-body svg polygon,
 .human-body svg line {
-    fill: #475569;
-    stroke: #64748b;
+    fill: #262730;
+    stroke: #3f414d;
     stroke-width: 0.6px;
     cursor: pointer;
     pointer-events: auto; /* Chỉ phần nét vẽ cơ bắp thực sự mới bắt chuột */
@@ -46,65 +46,90 @@
 /* Hover nhẹ nhàng trên nét vẽ cơ bắp, không scale cả SVG để tránh vỡ bố cục và che lấp bộ phận khác */
 .human-body svg path:hover,
 .human-body svg polygon:hover {
-    filter: brightness(1.22) drop-shadow(0 0 6px rgba(56, 189, 248, 0.6));
+    filter: brightness(1.14);
 }
 
 /* Heatmap Status: Cần tăng cường / Cơ yếu (Weak / Lagging) - Tinh chỉnh màu dịu mắt */
 .human-body svg.status-weak path,
 .human-body svg.status-weak polygon {
-    fill: rgba(244, 63, 94, 0.4) !important;
+    fill: rgba(251, 113, 133, 0.26) !important;
     stroke: #fb7185 !important;
     stroke-width: 0.9px;
-    filter: drop-shadow(0 0 5px rgba(244, 63, 94, 0.35));
+    filter: none;
 }
 
 /* Heatmap Status: Đang tập (1-7 sets) */
 .human-body svg.status-active path,
 .human-body svg.status-active polygon {
-    fill: rgba(56, 189, 248, 0.35) !important;
-    stroke: #7dd3fc !important;
+    fill: rgba(82, 168, 216, 0.24) !important;
+    stroke: #52a8d8 !important;
     stroke-width: 0.8px;
-    filter: drop-shadow(0 0 5px rgba(56, 189, 248, 0.3));
+    filter: none;
 }
 
-/* Heatmap Status: Tối ưu / Nhóm cơ tốt - Màu xanh lá */
+/* Heatmap Status: Tối ưu / Nhóm cơ tốt */
 .human-body svg.status-optimal path,
 .human-body svg.status-optimal polygon {
-    fill: rgba(16, 185, 129, 0.4) !important;
-    stroke: #34d399 !important;
+    fill: rgba(82, 168, 216, 0.54) !important;
+    stroke: #7cc2e8 !important;
+    stroke-width: 1px;
+    filter: none;
+}
+
+.theme-light .human-body svg.status-weak path,
+.theme-light .human-body svg.status-weak polygon {
+    fill: rgba(190, 18, 60, 0.22) !important;
+    stroke: #be123c !important;
+    stroke-width: 1px;
+    filter: none;
+}
+
+.theme-light .human-body svg.status-active path,
+.theme-light .human-body svg.status-active polygon {
+    fill: rgba(29, 111, 150, 0.20) !important;
+    stroke: #1d6f96 !important;
     stroke-width: 0.9px;
-    filter: drop-shadow(0 0 5px rgba(16, 185, 129, 0.35));
+    filter: none;
 }
 
 .theme-light .human-body svg.status-optimal path,
 .theme-light .human-body svg.status-optimal polygon {
-    fill: rgba(16, 185, 129, 0.25) !important;
-    stroke: #059669 !important;
+    fill: rgba(29, 111, 150, 0.48) !important;
+    stroke: #165778 !important;
+    stroke-width: 1px;
+    filter: none;
 }
 
 /* Heatmap Status: Bình thường */
 .human-body svg.status-normal path,
 .human-body svg.status-normal polygon {
-    fill: #334155;
-    stroke: #475569;
+    fill: #262730;
+    stroke: #3f414d;
 }
 
 .theme-light .human-body svg.status-normal path,
 .theme-light .human-body svg.status-normal polygon {
-    fill: #cbd5e1;
-    stroke: #94a3b8;
+    fill: #d4d6de;
+    stroke: #9498a6;
 }
 
-/* Selected state: Viền xanh nổi bật khi click chọn */
+/* Selected state: Viền tương phản rõ khi click chọn */
 .human-body svg.is-selected {
     z-index: 100;
 }
 
 .human-body svg.is-selected path,
 .human-body svg.is-selected polygon {
-    stroke: #38bdf8 !important;
+    stroke: var(--text-main) !important;
     stroke-width: 1.8px !important;
-    filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.75)) !important;
+    filter: none !important;
+}
+
+.theme-light .human-body svg.is-selected path,
+.theme-light .human-body svg.is-selected polygon {
+    stroke: var(--text-main) !important;
+    stroke-width: 1.8px !important;
+    filter: none !important;
 }
 
 /* Vị trí các nhóm cơ mặt trước */
@@ -237,7 +262,7 @@
 /* Nút chuyển chế độ Trước / Sau */
 #interactive_dia .muscle-toggle-container {
     display: inline-flex;
-    background-color: var(--bg-card-solid, #18181b);
+    background-color: var(--bg-elevated, #191a20);
     border: 1px solid var(--border-color, #27272a);
     border-radius: 10px;
     padding: 3px;
@@ -245,11 +270,16 @@
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15);
 }
 
+.theme-light #interactive_dia .muscle-toggle-container {
+    background-color: var(--bg-elevated);
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+
 #interactive_dia .change-btn {
     padding: 6px 20px;
     background: transparent;
     color: var(--text-muted, #94a3b8);
-    border: none;
+    border: 1px solid transparent;
     border-radius: 7px;
     cursor: pointer;
     font-size: 0.875rem;
@@ -263,10 +293,11 @@
 }
 
 #interactive_dia .change-btn.active {
-    background-color: var(--primary);
-    color: var(--on-primary, #082f49);
+    background-color: var(--bg-card-solid);
+    color: var(--text-main);
+    border-color: var(--border-strong);
     font-weight: 700;
-    box-shadow: 0 2px 8px var(--accent-glow);
+    box-shadow: none;
 }
 
 /* Phần hiển thị tên nhóm cơ */
@@ -281,6 +312,16 @@
     color: var(--text-main, #ffffff);
     display: block;
     width: 100%;
+}
+
+#interactive_dia .SelectedMuscleWeeklySets {
+    margin: 0.25rem auto 0.65rem;
+    font-size: 0.78rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.04em;
+    color: var(--text-muted, #9b9da6);
+    text-align: center;
 }
 
 /* Khối căn giữa 3 thông số Cường độ, Sức mạnh, Kích thước */
@@ -344,12 +385,17 @@
     padding: 0;
 }
 
+.theme-light #interactive_dia .muscle-nav-btn {
+    color: var(--text-main);
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.10);
+}
+
 #interactive_dia .muscle-nav-btn:hover {
-    background: var(--primary);
-    color: var(--on-primary, #082f49);
-    border-color: var(--primary);
+    background: var(--bg-hover);
+    color: var(--text-main);
+    border-color: var(--border-strong);
     transform: translateY(-50%) scale(1.08);
-    box-shadow: 0 0 14px var(--accent-glow);
+    box-shadow: none;
 }
 
 #interactive_dia .muscle-nav-btn:active {

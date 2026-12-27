@@ -1,0 +1,197 @@
+.nutrition-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4, 1rem);
+  background: var(--modal-backdrop);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+.nutrition-modal-dialog {
+  width: 100%;
+  max-width: 30rem;
+  border-radius: var(--radius-xl, 1.25rem);
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-card-solid);
+  box-shadow: var(--popover-shadow);
+  overflow: hidden;
+}
+
+.nutrition-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-5, 1.25rem) var(--space-6, 1.5rem) var(--space-3, 0.75rem);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.nutrition-modal-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.nutrition-modal-icon {
+  color: var(--primary);
+}
+
+.nutrition-modal-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  color: var(--text-main);
+}
+
+.nutrition-modal-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-elevated);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.nutrition-modal-close:hover {
+  color: var(--text-main);
+  border-color: var(--primary);
+}
+
+.nutrition-modal-body {
+  padding: var(--space-5, 1.25rem) var(--space-6, 1.5rem) var(--space-6, 1.5rem);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4, 1rem);
+}
+
+.nutrition-modal-auto-banner {
+  padding: 0.65rem 0.85rem;
+  border-radius: var(--radius-md, 0.75rem);
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-color);
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.nutrition-modal-error {
+  padding: 0.6rem 0.85rem;
+  border-radius: var(--radius-sm, 0.5rem);
+  background-color: var(--accent-rose-bg);
+  border: 1px solid var(--accent-rose-border);
+  color: var(--accent-rose);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.nutrition-modal-fields {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-3, 0.75rem);
+}
+
+.nutrition-modal-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.nutrition-modal-field span {
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+.nutrition-modal-field input {
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--radius-sm, 0.5rem);
+  border: 1px solid var(--border-strong);
+  background-color: var(--bg-input);
+  color: var(--text-main);
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.nutrition-modal-sum {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.nutrition-modal-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3, 0.75rem);
+  padding-top: var(--space-2, 0.5rem);
+}
+
+.nutrition-modal-reset {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.55rem 0.8rem;
+  border-radius: var(--radius-sm, 0.5rem);
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-elevated);
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.nutrition-modal-reset:hover:not(:disabled) {
+  color: var(--text-main);
+  border-color: var(--border-strong);
+}
+
+.nutrition-modal-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.nutrition-modal-cancel {
+  padding: 0.58rem 1rem;
+  border-radius: var(--radius-sm, 0.5rem);
+  border: 1px solid var(--border-color);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.nutrition-modal-save {
+  padding: 0.58rem 1.1rem;
+  border-radius: var(--radius-sm, 0.5rem);
+  border: none;
+  background-color: var(--primary);
+  color: var(--on-primary);
+  font-size: 0.84rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.nutrition-modal-save:hover:not(:disabled) {
+  background-color: var(--primary-hover);
+}

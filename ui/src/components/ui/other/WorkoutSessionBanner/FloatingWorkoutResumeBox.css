@@ -10,7 +10,7 @@
     border: 1.5px solid var(--primary);
     border-radius: 16px;
     padding: 12px 14px;
-    box-shadow: var(--card-shadow, 0 12px 28px rgba(0, 0, 0, 0.45));
+    box-shadow: var(--popover-shadow, var(--card-shadow));
     display: flex;
     flex-direction: column;
     gap: 10px;
@@ -47,10 +47,6 @@
     background: var(--accent-emerald);
     flex-shrink: 0;
     animation: floating-pulse 1.8s infinite;
-}
-
-.floating-status-dot.is-preview {
-    background: var(--primary);
 }
 
 @keyframes floating-pulse {
@@ -108,7 +104,7 @@
 }
 
 .theme-light .floating-rest-pill {
-    color: var(--primary-hover);
+    color: var(--primary);
 }
 
 .btn-floating-resume-cta {

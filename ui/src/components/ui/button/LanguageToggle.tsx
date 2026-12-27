@@ -4,10 +4,15 @@ import { Globe } from 'lucide-react';
 import './LanguageToggle.css';
 
 interface LanguageToggleProps {
-  variant?: 'pill' | 'icon' | 'dropdown';
+  variant?: 'pill' | 'icon';
   className?: string;
 }
 
+/**
+ * Nút chuyển đổi ngôn ngữ hiển thị giữa tiếng Anh (EN) và tiếng Việt (VI).
+ * - Input: `variant` (kiểu hiển thị `pill` hoặc `icon`) và `className` bổ sung.
+ * - Output: Nút bấm chuyển ngôn ngữ giao diện khi nhấn.
+ */
 export const LanguageToggle: React.FC<LanguageToggleProps> = ({
   variant = 'pill',
   className = '',

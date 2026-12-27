@@ -4,6 +4,8 @@ import { PATHS } from '../../routes/paths';
 import { useAuthStore } from '../../store/useAuthStore';
 import { authService } from '../../services/authService';
 
+import type { AuthResponse } from '../../types/auth';
+
 import "./Login.css";
 
 import theme from "../../config/theme";
@@ -20,10 +22,15 @@ import LanguageToggle from "../../components/ui/button/LanguageToggle";
 import ShwiIcon from "../../components/ui/icon/ShwiIcon";
 import { useLanguage } from "../../context/LanguageContext";
 
+/**
+ * Trang đăng nhập tài khoản bằng email, mật khẩu hoặc mạng xã hội.
+ * - Input: Không có
+ * - Output: Giao diện biểu mẫu đăng nhập và modal xác thực OTP nếu tài khoản chưa xác minh
+ */
 export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [rememberMe, setRememberMe] = useState(false);
+  const [rememberMe, setRememberMe] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [showOtpModal, setShowOtpModal] = useState(false);
@@ -32,48 +39,69 @@ export default function Login() {
   const navigate = useNavigate();
   const { t } = useLanguage();
 
+  /**
+   * Xử lý gửi biểu mẫu đăng nhập và điều hướng hoặc mở modal OTP nếu cần xác minh.
+   * - Input: Sự kiện gửi biểu mẫu (React.FormEvent)
+   * - Output: Không trả về (lưu token, điều hướng sang Dashboard hoặc hiển thị lỗi)
+   */
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+
+    if (!email.trim()) {
+      setError(t('register.emailRequired'));
+      return;
+    }
+    if (!password) {
+      setError(t('login.loginFailedDefault'));
+      return;
+    }
+
     setLoading(true);
 
     try {
-      const res = await authService.login(email, password);
+      const res = await authService.login(email.trim(), password);
       if (res.user && res.token) {
-        setAuth(res.user, res.token);
+        setAuth(res.user, res.token, { rememberMe });
         navigate(PATHS.DASHBOARD);
       }
-    } catch (err: any) {
-      if (err.requireVerification) {
+    } catch (err: unknown) {
+      const loginErr = err as { requireVerification?: boolean; message?: string };
+      if (loginErr.requireVerification) {
         setShowOtpModal(true);
         setError(t('login.unverifiedError'));
       } else {
-        setError(err.message || t('login.loginFailedDefault'));
+        setError(loginErr.message || t('login.loginFailedDefault'));
       }
     } finally {
       setLoading(false);
     }
   };
 
-  const handleOtpSuccess = (data: any) => {
+  /**
+   * Xử lý sau khi xác thực OTP thành công để lưu thông tin đăng nhập và vào Dashboard.
+   * - Input: Dữ liệu phản hồi xác thực (AuthResponse)
+   * - Output: Không trả về
+   */
+  const handleOtpSuccess = (data: AuthResponse) => {
     setShowOtpModal(false);
     if (data.user && data.token) {
-      useAuthStore.getState().setAuth(data.user, data.token);
+      useAuthStore.getState().setAuth(data.user, data.token, { rememberMe });
       navigate(PATHS.DASHBOARD);
     }
   };
 
   return (
     <div className="login-wrapper" style={{ backgroundColor: theme.colors.background, position: 'relative' }}>
-      {/* Top right language toggle switcher */}
+      {/* Nút chuyển ngôn ngữ ở góc trên bên phải */}
       <div style={{ position: 'absolute', top: '24px', right: '24px', zIndex: 20 }}>
         <LanguageToggle />
       </div>
 
-      {/* Left panel — gym photo */}
+      {/* Khung bên trái — ảnh phòng tập */}
       <LeftLoginBox />
 
-      {/* Right panel — login form */}
+      {/* Khung bên phải — biểu mẫu đăng nhập */}
       <div className="right-panel">
         <ShwiIcon size={22} mobile />
         <div className="form-wrapper">
@@ -97,19 +125,12 @@ export default function Login() {
 
           <form onSubmit={handleLoginSubmit} className="login-form">
             {error && (
-              <div style={{
-                padding: '0.75rem 1rem',
-                backgroundColor: 'rgba(239, 68, 68, 0.1)',
-                border: '1px solid #ef4444',
-                borderRadius: '8px',
-                color: '#ef4444',
-                fontSize: '0.85rem',
-              }}>
+              <div className="auth-error-banner" role="alert">
                 {error}
               </div>
             )}
 
-            {/* Email */}
+            {/* Ô nhập email */}
             <InputGroup
               id={"email"}
               label={t('login.emailLabel')}
@@ -119,37 +140,37 @@ export default function Login() {
               onChange={(e) => setEmail(e)}
             />
 
-            {/* Password */}
+            {/* Ô nhập mật khẩu */}
             <PasswordInputGroup
               password={password}
               setPassword={(e) => setPassword(e)}
               showForgotPassword={true}
             />
 
-            {/* Remember me */}
+            {/* Tùy chọn ghi nhớ đăng nhập */}
             <Checkbox
               label={t('login.keepLoggedIn')}
               checked={rememberMe}
               onChange={(e) => setRememberMe(e)}
             />
 
-            {/* Submit */}
+            {/* Nút đăng nhập */}
             <SubmitButton
               label={loading ? t('login.submitBtnLoading') : t('login.submitBtn')}
               disabled={loading}
             />
 
-            {/* Divider */}
+            {/* Đường phân cách */}
             <div className="divider-group">
               <div className="divider-line" />
               <span className="divider-text">{t('common.or')}</span>
               <div className="divider-line" />
             </div>
 
-            {/* Social logins */}
+            {/* Nút đăng nhập qua mạng xã hội */}
             <div className="social-group">
-              <SocialButton name="Google" />
-              <SocialButton name="Apple" />
+              <SocialButton name="Google" rememberMe={rememberMe} onError={setError} />
+              <SocialButton name="Apple" rememberMe={rememberMe} onError={setError} />
             </div>
           </form>
 

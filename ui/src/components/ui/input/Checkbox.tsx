@@ -7,6 +7,11 @@ type Props = {
   id?: string;
 };
 
+/**
+ * Ô đánh dấu (checkbox) tùy chỉnh kèm nhãn văn bản mô tả bên cạnh.
+ * - Input: `checked` (trạng thái chọn), `onChange` (hàm cập nhật khi bấm), `label` và `id`.
+ * - Output: Giao diện ô chọn có thuộc tính hỗ trợ truy cập ARIA.
+ */
 const Checkbox: React.FC<Props> = ({ checked, onChange, label = 'Check box', id }) => {
   return (
     <div className="checkbox-group">

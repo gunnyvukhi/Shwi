@@ -1,0 +1,381 @@
+.daily-summary-card {
+  gap: var(--space-4, 1rem);
+}
+
+.daily-summary-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3, 0.75rem);
+  flex-wrap: wrap;
+}
+
+.summary-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.28rem 0.72rem;
+  border-radius: var(--radius-pill, 9999px);
+  font-size: 0.75rem;
+  font-weight: 700;
+  border: 1px solid transparent;
+}
+
+.summary-status-pill.status-ontrack {
+  background-color: var(--accent-emerald-bg);
+  border-color: var(--accent-emerald-border);
+  color: var(--accent-emerald);
+}
+
+.summary-status-pill.status-near {
+  background-color: var(--primary-tint);
+  border-color: var(--primary-border);
+  color: var(--primary);
+}
+
+.summary-status-pill.status-under {
+  background-color: var(--bg-elevated);
+  border-color: var(--border-color);
+  color: var(--text-muted);
+}
+
+.summary-status-pill.status-surplus {
+  background-color: var(--accent-amber-bg);
+  border-color: var(--accent-amber-border);
+  color: var(--accent-amber);
+}
+
+/* Calorie Ring Hero */
+.summary-hero-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5, 1.25rem);
+  flex-wrap: wrap;
+}
+
+.calorie-ring-wrap {
+  position: relative;
+  width: 7.5rem;
+  height: 7.5rem;
+  flex-shrink: 0;
+}
+
+.calorie-ring-svg {
+  width: 100%;
+  height: 100%;
+}
+
+.calorie-ring-progress {
+  transition: stroke-dashoffset 0.45s cubic-bezier(0.4, 0, 0.2, 1), stroke 0.25s ease;
+}
+
+.calorie-ring-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.calorie-ring-pct {
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--text-main);
+}
+
+.calorie-ring-sub {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.summary-hero-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  flex: 1;
+  min-width: 11rem;
+}
+
+.summary-kcal-line {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.summary-kcal-main {
+  font-family: var(--font-display);
+  font-size: 2.45rem;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--text-main);
+}
+
+.summary-kcal-target {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.summary-remaining-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  align-self: flex-start;
+  padding: 0.24rem 0.65rem;
+  border-radius: var(--radius-pill, 9999px);
+  border: 1px solid var(--accent-emerald-border);
+  background-color: var(--accent-emerald-bg);
+  color: var(--accent-emerald);
+  font-size: 0.78rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.summary-remaining-pill.pill-over {
+  border-color: var(--accent-amber-border);
+  background-color: var(--accent-amber-bg);
+  color: var(--accent-amber);
+}
+
+.summary-meta-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.summary-meta-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.24rem 0.6rem;
+  border-radius: var(--radius-sm, 0.5rem);
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-color);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 3 Macro Wells */
+.summary-macros-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.65rem;
+}
+
+@media (min-width: 480px) {
+  .summary-macros-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.summary-macro-well {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.7rem 0.8rem;
+  border-radius: var(--radius-md, 0.75rem);
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-color);
+}
+
+.summary-macro-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.3rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.summary-macro-label-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.summary-macro-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.summary-macro-dot.dot-protein {
+  background-color: var(--accent-emerald);
+}
+
+.summary-macro-dot.dot-carbs {
+  background-color: var(--primary);
+}
+
+.summary-macro-dot.dot-fat {
+  background-color: var(--accent-amber);
+}
+
+.summary-macro-goal {
+  font-variant-numeric: tabular-nums;
+}
+
+.summary-macro-value {
+  display: flex;
+  align-items: baseline;
+  gap: 0.15rem;
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--text-main);
+  font-variant-numeric: tabular-nums;
+}
+
+.summary-macro-value small {
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.summary-macro-track {
+  height: 5px;
+  border-radius: var(--radius-pill, 9999px);
+  background-color: var(--track-bg);
+  overflow: hidden;
+}
+
+.summary-macro-fill {
+  height: 100%;
+  border-radius: var(--radius-pill, 9999px);
+  transition: width 0.35s ease;
+}
+
+.summary-macro-fill.bar-protein {
+  background-color: var(--accent-emerald);
+}
+
+.summary-macro-fill.bar-carbs {
+  background-color: var(--primary);
+}
+
+.summary-macro-fill.bar-fat {
+  background-color: var(--accent-amber);
+}
+
+.summary-macro-fill.bar-over {
+  background-color: var(--accent-orange);
+}
+
+.summary-macro-left {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.summary-macro-left.text-over {
+  color: var(--accent-amber);
+}
+
+/* Macro Energy Split Donut */
+.macro-split-section {
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius-md, 0.75rem);
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.macro-split-title {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.macro-split-body {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4, 1rem);
+  flex-wrap: wrap;
+}
+
+.macro-donut-box {
+  width: 8rem;
+  height: 8rem;
+  flex-shrink: 0;
+}
+
+.macro-split-legend {
+  flex: 1;
+  min-width: 10rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.macro-legend-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2, 0.5rem);
+  font-size: 0.84rem;
+}
+
+.macro-legend-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--text-main);
+  font-weight: 600;
+}
+
+.macro-legend-swatch {
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 3px;
+}
+
+.macro-legend-stats {
+  font-weight: 700;
+  color: var(--text-main);
+  font-variant-numeric: tabular-nums;
+}
+
+.macro-split-empty {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.nutrition-chart-tooltip {
+  background-color: var(--bg-card-solid);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm, 0.5rem);
+  padding: 0.45rem 0.65rem;
+  box-shadow: var(--popover-shadow);
+}
+
+.nutrition-tooltip-title {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.nutrition-tooltip-val {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}

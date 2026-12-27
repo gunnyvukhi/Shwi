@@ -1,3 +1,23 @@
+import type { MealLogItem, NutritionTargets } from './nutrition';
+
+export interface MovementHrZone {
+    key: 'peak' | 'cardio' | 'fatBurn' | string;
+    label: string;
+    pct: number;
+    minutes: number;
+    minBpm: number;
+    maxBpm: number;
+}
+
+export interface MovementSummary {
+    estimatedCaloriesBurnt: number;
+    stepsCalories: number;
+    workoutCalories: number;
+    totalActiveMinutes: number;
+    maxHr: number;
+    hrZones: MovementHrZone[];
+}
+
 export interface User {
     id: string;
     metrics: {
@@ -15,20 +35,29 @@ export interface User {
         carbs: number;
         date: string;
         fat: number;
+        fiber?: number;
         mealCount: number;
-        meals: any[];
+        meals: MealLogItem[];
         protein: number;
+        targets?: NutritionTargets;
     };
     profile: {
         age: number | null;
+        yob?: number | null;
         avatarUrl: string | null;
         bio: string | null;
+        createdAt?: string | null;
         email: string;
         fitnessGoal: number | null;
         gender: number | null;
+        isVerified?: boolean;
         name: string;
         phone: string | null;
         role: string;
+        targetCalories?: number | null;
+        targetCarbs?: number | null;
+        targetFat?: number | null;
+        targetProtein?: number | null;
         targetSteps: number | null;
         targetWeight: number | null;
         wallpaperUrl: string | null;
@@ -57,6 +86,7 @@ export interface User {
         totalSteps: number;
         totalWalkedMinutes: number;
     };
+    movement?: MovementSummary;
     weightHistory: {
         month: string;
         weight: number;
@@ -65,35 +95,4 @@ export interface User {
         name: string;
         time: string;
     }>;
-}
-
-export function updateUserField<T extends Record<string, any>>(obj: T, field: string, value: any): T {
-    if (!obj) return obj;
-
-    // 1. Nếu field nằm ngay ở root
-    if (field in obj) {
-        return { ...obj, [field]: value };
-    }
-
-    // 2. Tự động duyệt qua các nhóm con (profile, metrics, nutrition, steps,...)
-    for (const parentKey of Object.keys(obj)) {
-        const sub = obj[parentKey];
-        if (sub && typeof sub === 'object' && !Array.isArray(sub)) {
-            if (field in sub) {
-                return {
-                    ...obj,
-                    [parentKey]: {
-                        ...sub,
-                        [field]: value
-                    }
-                };
-            }
-        }
-    }
-
-    // 3. Nếu không tìm thấy trong nhóm nào, fallback gán vào root
-    return {
-        ...obj,
-        [field]: value
-    };
 }

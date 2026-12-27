@@ -1,28 +1,39 @@
 import unittest
+from unittest.mock import patch
 from flask import Flask
 from models import db, User
 from routes.auth import auth_bp
-from utils import generate_jwt_token
+from routes.user import user_bp
+from utils.auth_token_utils import generate_jwt_token
+
+try:
+    from test.mysql_test_helper import get_mysql_test_uri, setup_mysql_test_db, teardown_mysql_test_db
+except ImportError:
+    from mysql_test_helper import get_mysql_test_uri, setup_mysql_test_db, teardown_mysql_test_db
 
 class TestAuthRoutes(unittest.TestCase):
     def setUp(self):
         self.app = Flask(__name__)
         self.app.config['TESTING'] = True
-        self.app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///:memory:'
+        self.app.config['SQLALCHEMY_DATABASE_URI'] = get_mysql_test_uri()
         self.app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
         self.app.config['SECRET_KEY'] = 'test-secret-gym-key-32bytes-for-jwt-signing'
         db.init_app(self.app)
         self.app.register_blueprint(auth_bp)
+        self.app.register_blueprint(user_bp)
+
+        self.otp_patcher = patch('routes.auth.send_otp_email', return_value=True)
+        self.mock_send_otp = self.otp_patcher.start()
 
         self.ctx = self.app.app_context()
         self.ctx.push()
-        db.create_all()
+        setup_mysql_test_db(db)
 
         self.client = self.app.test_client()
 
     def tearDown(self):
-        db.session.remove()
-        db.drop_all()
+        self.otp_patcher.stop()
+        teardown_mysql_test_db(db)
         self.ctx.pop()
 
     def test_register_success(self):
@@ -54,7 +65,15 @@ class TestAuthRoutes(unittest.TestCase):
         self.assertEqual(res.status_code, 400)
 
     def test_verify_email_otp(self):
-        user = User(name='Charlie', email='charlie@shwi.com', is_verified=False, otp_code='123456', otp_purpose='email_verification')
+        from datetime import datetime, timedelta, timezone
+        user = User(
+            name='Charlie',
+            email='charlie@shwi.com',
+            is_verified=False,
+            otp_code='123456',
+            otp_purpose='email_verification',
+            otp_expiry=datetime.now(timezone.utc) + timedelta(minutes=10),
+        )
         user.set_password('Password123@')
         db.session.add(user)
         db.session.commit()
@@ -97,14 +116,14 @@ class TestAuthRoutes(unittest.TestCase):
         token = generate_jwt_token(user.id)
 
         # Without token -> 401
-        res = self.client.get('/api/auth/me')
+        res = self.client.get('/api/user/me')
         self.assertEqual(res.status_code, 401)
 
         # With valid token -> 200
-        res = self.client.get('/api/auth/me', headers={'Authorization': f'Bearer {token}'})
+        res = self.client.get('/api/user/me', headers={'Authorization': f'Bearer {token}'})
         self.assertEqual(res.status_code, 200)
         data = res.get_json()
-        self.assertEqual(data['user']['email'], 'eve@shwi.com')
+        self.assertEqual(data['profile']['email'], 'eve@shwi.com')
 
 if __name__ == '__main__':
     unittest.main()

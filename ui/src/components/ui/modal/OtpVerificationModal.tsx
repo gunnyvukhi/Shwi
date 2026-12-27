@@ -1,17 +1,22 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Mail, Lock, X } from 'lucide-react';
 import { authService } from '../../../services/authService';
-import { useAuthStore } from '../../../store/useAuthStore';
+import type { AuthResponse } from '../../../types/auth';
 import { useLanguage } from '../../../context/LanguageContext';
 import './OtpVerificationModal.css';
 
 interface OtpVerificationModalProps {
   email: string;
   purpose?: 'email_verification' | 'password_reset';
-  onSuccess: (data: any) => void;
+  onSuccess: (data: AuthResponse) => void;
   onClose: () => void;
 }
 
+/**
+ * Hộp thoại xác thực mã OTP 6 chữ số để xác minh email hoặc đặt lại mật khẩu mới.
+ * - Input: `email`, `purpose` (`email_verification` hoặc `password_reset`), `onSuccess` và `onClose`.
+ * - Output: Giao diện modal nhập mã OTP, gửi lại mã và tạo mật khẩu mới khi cần.
+ */
 export const OtpVerificationModal: React.FC<OtpVerificationModalProps> = ({
   email,
   purpose = 'email_verification',
@@ -43,6 +48,11 @@ export const OtpVerificationModal: React.FC<OtpVerificationModalProps> = ({
     return () => clearInterval(timer);
   }, [step]);
 
+  /**
+   * Cập nhật chữ số OTP tại vị trí đang nhập và tự động chuyển con trỏ sang ô kế tiếp.
+   * - Input: `index` (vị trí ô từ 0 đến 5) và `value` (giá trị người dùng vừa nhập).
+   * - Output: Không trả về; cập nhật state `digits` và xóa thông báo lỗi cũ.
+   */
   const handleChange = (index: number, value: string) => {
     if (!/^\d*$/.test(value)) return;
 
@@ -62,6 +72,11 @@ export const OtpVerificationModal: React.FC<OtpVerificationModalProps> = ({
     }
   };
 
+  /**
+   * Tự động điền đủ 6 ô khi người dùng dán chuỗi OTP hợp lệ gồm 6 chữ số.
+   * - Input: `e` là sự kiện dán nội dung từ clipboard vào ô OTP.
+   * - Output: Không trả về; điền từng chữ số vào state `digits` và đưa con trỏ về ô cuối.
+   */
   const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
     e.preventDefault();
     const pasteData = e.clipboardData.getData('text').trim();
@@ -74,6 +89,11 @@ export const OtpVerificationModal: React.FC<OtpVerificationModalProps> = ({
     }
   };
 
+  /**
+   * Gửi mã OTP để xác minh email hoặc chuyển sang bước nhập mật khẩu mới khi đặt lại mật khẩu.
+   * - Input: `e` là sự kiện gửi biểu mẫu OTP.
+   * - Output: Không trả về; gọi `onSuccess` hoặc chuyển sang bước `new_password`, hiển thị lỗi nếu thất bại.
+   */
   const handleOtpSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const otpCode = digits.join('');
@@ -88,21 +108,23 @@ export const OtpVerificationModal: React.FC<OtpVerificationModalProps> = ({
     try {
       if (purpose === 'email_verification') {
         const res = await authService.verifyEmailOtp(email, otpCode);
-        if (res.user && res.token) {
-          useAuthStore.getState().setAuth(res.user, res.token);
-        }
         onSuccess(res);
       } else {
         setVerifiedOtp(otpCode);
         setStep('new_password');
       }
-    } catch (err: any) {
-      setError(err.message || t('login.loginFailedDefault'));
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : t('login.loginFailedDefault'));
     } finally {
       setLoading(false);
     }
   };
 
+  /**
+   * Kiểm tra hợp lệ mật khẩu mới và gọi API hoàn tất đặt lại mật khẩu bằng OTP đã xác thực.
+   * - Input: `e` là sự kiện gửi biểu mẫu mật khẩu mới.
+   * - Output: Không trả về; gọi `onSuccess` khi thành công hoặc cập nhật thông báo lỗi.
+   */
   const handlePasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -121,17 +143,19 @@ export const OtpVerificationModal: React.FC<OtpVerificationModalProps> = ({
 
     try {
       const res = await authService.resetPasswordOtp(email, verifiedOtp, newPassword);
-      if (res.user && res.token) {
-        useAuthStore.getState().setAuth(res.user, res.token);
-      }
       onSuccess(res);
-    } catch (err: any) {
-      setError(err.message || t('forgotPassword.failedDefault'));
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : t('forgotPassword.failedDefault'));
     } finally {
       setLoading(false);
     }
   };
 
+  /**
+   * Gửi yêu cầu cấp lại mã OTP mới nếu bộ đếm thời gian chờ đã về 0.
+   * - Input: Không có (dùng `email` và `purpose` hiện tại).
+   * - Output: Không trả về; đặt lại bộ đếm 60 giây và hiển thị thông báo đã gửi lại.
+   */
   const handleResend = async () => {
     if (resendTimer > 0) return;
     setError(null);
@@ -141,8 +165,8 @@ export const OtpVerificationModal: React.FC<OtpVerificationModalProps> = ({
       await authService.resendOtp(email, purpose);
       setResendMsg(t('otpModal.resendSentMsg'));
       setResendTimer(60);
-    } catch (err: any) {
-      setError(err.message || t('forgotPassword.failedDefault'));
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : t('forgotPassword.failedDefault'));
     }
   };
 

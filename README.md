@@ -1,369 +1,244 @@
-<div align="center">
+# Shwi
 
-# ⚡ Shwi - Health & Fitness Tracking Platform
+Shwi is a fitness, workout planning, nutrition tracking, and health metrics web application built with React 19, TypeScript, and a Flask REST API.
 
-**Modern, intelligent fitness, workout, and health analytics platform built for athletes and fitness enthusiasts.**
+## Tech Stack
 
-[![React](https://img.shields.io/badge/React-19.x-61DAFB?style=flat-square&logo=react&logoColor=black)](https://react.dev/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Vite](https://img.shields.io/badge/Vite-8.x-646CFF?style=flat-square&logo=vite&logoColor=white)](https://vitejs.dev/)
-[![Flask](https://img.shields.io/badge/Flask-3.x-000000?style=flat-square&logo=flask&logoColor=white)](https://flask.palletsprojects.com/)
-[![MySQL](https://img.shields.io/badge/MySQL-8.0-4479A1?style=flat-square&logo=mysql&logoColor=white)](https://www.mysql.com/)
-[![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square&logo=docker&logoColor=white)](https://www.docker.com/)
-[![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)](LICENSE)
-[![i18n](https://img.shields.io/badge/i18n-English%20%7C%20Ti%E1%BA%BFng%20Vi%E1%BB%87t-blue?style=flat-square)](#-internationalization-i18n)
+- **Frontend (`ui/`)**: React 19, TypeScript, Vite 8 (`@rolldown/plugin-babel` + `babel-plugin-react-compiler`), React Router 7, Zustand, Recharts, Lucide React, `@cloudinary/url-gen`, `@react-oauth/google`.
+- **Styling**: Custom CSS stylesheets organized around semantic tokens in `ui/src/styles/global.css`, `ui/src/config/theme.ts`, and `design-system/shwi/MASTER.md` (no Bootstrap or Tailwind CSS).
+- **Backend (`api/`)**: Python, Flask 3, Flask-SQLAlchemy, PyMySQL, PyJWT, Cloudinary SDK, Firebase Admin SDK.
+- **Data Stores**: MySQL 8.0 (required for backend startup — no local fallback database), plus Firebase Realtime Database for live heart-rate streaming.
 
-[Features](#-key-features) • [Architecture](#-architecture--tech-stack) • [Quickstart with Docker](#-quickstart-docker-compose) • [Manual Setup](#-manual-development-setup) • [API Reference](#-api-overview) • [Contributing](#-contributing)
+## Core Capabilities
 
-</div>
+- **Single-Request Bootstrap & Lazy Routes**: Authenticated views hydrate user profile, movement summary, weekly schedule, workout plans, completed workout history, and 7-day nutrition logs in one request (`GET /api/user/bootstrap`), paired with route-level code splitting and page skeletons.
+- **Workout Planner & Live Session**: Manage multi-day recurring splits, customize or mark individual dates as rest days, record completed sets/reps/weights, compute weekly muscle volume, and search the seeded exercise catalog (`api/data/exercises.json`).
+- **Nutrition & Macro Estimation**: Log meals by slot (`breakfast`, `lunch`, `dinner`, `snack`), search Vietnamese and English foods (`api/data/foods.json`), auto-estimate macros by grams or servings, inspect 7-day calorie trends, and customize or auto-calculate macro targets.
+- **Body Metrics & Analytics**: Track weight curves (`MM/YY` trend + goal progress), BMI/BMR estimates, hourly step intervals, sleep stage breakdowns, 1RM strength progression charts, and estimated workout/step calorie burn.
+- **Three-Layer Data Synchronization**:
+  - **Optimistic Storage + Offline Queue**: Local mutations apply immediately and persist in `localStorage`/`sessionStorage`; transient network failures queue in `offlineMutationQueue` and replay on reconnect.
+  - **Same-Browser Cross-Tab Sync**: `BroadcastChannel` (`shwi_realtime_sync_v1`) with `localStorage` fallback syncs nutrition, workouts, profile changes, RHR edits, and logouts across tabs of the same account.
+  - **Cross-Device Server-Sent Events (SSE)**: `GET /api/user/events` pushes per-user mutation notifications (`seq`, `domain`, `action`, `date`) with `X-Shwi-Client-Id` self-echo filtering and `Last-Event-ID` / `since` missed-event replay; Firebase RTDB streams live heart rate directly to `HeartRateCard` and `Profile`.
+- **Auth & Cloud Media**: Email/password JWT auth (7-day expiry), 6-digit SMTP email OTP verification and password reset, Google/Apple OAuth, Cloudinary-backed avatar and cover uploads, Dark/Light themes, and English (`en`) / Vietnamese (`vi`) localization.
 
----
+## Project Structure
 
-## 📖 Overview
-
-**Shwi** is an all-in-one personal health and fitness tracking web application. It empowers users to monitor their daily physical activity, track macronutrient intake, analyze sleep patterns, inspect heart rate metrics, and record detailed workout sessions targeting specific muscle groups. 
-
-Built with a modern microservices-ready containerized architecture, **Shwi** pairs a high-performance **React 19 + Vite** frontend with a robust **Flask 3 + SQLAlchemy + MySQL** RESTful backend.
-
----
-
-## ✨ Key Features
-
-### 📊 Comprehensive Health & Fitness Analytics
-- **Calorie & Activity Monitoring**: Daily, weekly, and monthly active calorie expenditure tracking visualized via interactive Recharts.
-- **Heart Rate Analysis**: Continuous Resting Heart Rate (RHR), peak metrics, and status classifications (Peak, Cardio, Normal, Resting).
-- **Sleep Architecture Tracker**: Duration, efficiency scoring, and detailed stage breakdowns (Deep, REM, and Light sleep).
-- **Step & Distance Tracking**: Step counting with target progression, distance calculations, and calories burned.
-- **Interactive Body Muscle Visualizer**: Interactive anatomical muscle group visualizer displaying targeted muscle zones.
-
-### 🏋️ Workout & Nutrition Logging
-- **Workout Sessions**: Log workouts by split (Push/Pull/Legs), intensity, duration, muscle groups, and custom workout notes.
-- **Macronutrient Tracking**: Detailed food intake logs detailing meal type (Breakfast, Lunch, Dinner, Snacks), calories, and protein/carbs/fat macros.
-- **Weight Progress Curves**: Historical weight tracking with goal trendlines.
-
-### 🔐 Security & Multi-Provider Authentication
-- **Email & Password Authentication**: Secure registration and login backed by bcrypt/scrypt password hashing.
-- **6-Digit OTP Email Verification**: Automated OTP generation and SMTP email dispatch for email verification and secure password resets.
-- **OAuth 2.0 Single Sign-On**: One-click authentication with **Google Sign-In** (`@react-oauth/google`) and **Apple Sign-In**.
-- **Stateless JWT Authorization**: Secure access tokens with role validation and token expiry guards.
-
-### 🎨 Premium User Experience & Customization
-- **Profile & Social Banner**: Upload custom avatars and wallpaper banners directly to **Cloudinary** cloud storage.
-- **Dynamic Theming**: Seamless dark and light modes with instant persistence in local storage.
-- **Multi-language (i18n)**: Instant switching between **English (`en`)** and **Vietnamese (`vi`)** across the entire interface.
-- **Responsive Layout**: Designed for seamless usage across desktop, tablet, and mobile screens.
-
----
-
-## 🏗 Architecture & Tech Stack
-
-```
-                     ┌────────────────────────┐
-                     │   Client (Browser)     │
-                     └───────────┬────────────┘
-                                 │ HTTP / REST
-                     ┌───────────▼────────────┐
-                     │   Nginx Reverse Proxy  │ (Port 80)
-                     │     & React 19 UI      │
-                     └───────────┬────────────┘
-                                 │
-                     ┌───────────▼────────────┐
-                     │    Flask REST API      │ (Port 5000)
-                     └─────┬────────────┬─────┘
-                           │            │
-             ┌─────────────▼──┐      ┌──▼───────────────┐
-             │   MySQL 8.0    │      │ Cloudinary Media │
-             │  (Port 3306)   │      │   & SMTP Email   │
-             └────────────────┘      └──────────────────┘
-```
-
-| Domain | Technology | Description |
-| :--- | :--- | :--- |
-| **Frontend UI** | [React 19](https://react.dev/), [TypeScript](https://www.typescriptlang.org/) | Next-generation declarative component-driven UI |
-| **Build & Bundler** | [Vite 8](https://vitejs.dev/) | Ultra-fast Hot Module Replacement (HMR) and production bundling |
-| **State & Routing** | [Zustand](https://github.com/pmndrs/zustand), [React Router 7](https://reactrouter.com/) | Lightweight reactive state store & declarative routing |
-| **Charts & Icons** | [Recharts](https://recharts.org/), [Lucide React](https://lucide.dev/) | Smooth responsive vector charts and clean icons |
-| **Backend API** | [Python 3.11+](https://www.python.org/), [Flask 3.x](https://flask.palletsprojects.com/) | RESTful backend microservice |
-| **ORM & DB Access**| [Flask-SQLAlchemy](https://flask-sqlalchemy.palletsprojects.com/), [PyMySQL](https://pymysql.readthedocs.io/) | Declarative schema models and database connectivity |
-| **Database** | [MySQL 8.0](https://www.mysql.com/) | Relational persistent store with `utf8mb4` character set |
-| **Auth & Security** | [PyJWT](https://pyjwt.readthedocs.io/), [Google Auth](https://google-auth.readthedocs.io/), Werkzeug | JWT authorization and OAuth identity verification |
-| **Cloud Storage** | [Cloudinary](https://cloudinary.com/) | Media asset hosting and image transformation |
-| **Containerization**| [Docker](https://www.docker.com/), Docker Compose | Full-stack reproducible multi-container orchestration |
-
----
-
-## 📁 Repository Structure
-
-```plaintext
+```text
 Shwi/
-├── api/                           # Backend Flask Service
-│   ├── routes/                    # API route blueprints
-│   │   ├── auth.py                # Authentication & OAuth endpoints
-│   │   └── user.py                # Health metrics, profile & dashboard endpoints
-│   ├── app.py                     # Application factory & DB migration runner
-│   ├── config.py                  # Flask configuration & environment loader
-│   ├── email_service.py           # SMTP mailer & 6-digit OTP engine
-│   ├── models.py                  # SQLAlchemy ORM models (User, Health Logs, etc.)
-│   ├── utils.py                   # JWT handlers & auth decorators
-│   ├── requirements.txt           # Python dependencies
-│   ├── Dockerfile                 # Backend container definition
-│   └── .env.example               # Backend environment variable template
-│
-├── ui/                            # Frontend React Service
+├── api/
+│   ├── data/
+│   │   ├── exercises.json             # Exercise catalog seed dataset
+│   │   └── foods.json                 # Vietnamese & English food macro dataset
+│   ├── routes/
+│   │   ├── auth.py                    # /api/auth/* routes (login, register, OTP, OAuth, password)
+│   │   └── user/
+│   │       ├── __init__.py            # Registers /api/user sub-blueprints
+│   │       ├── body.py                # Weight history & body composition logs
+│   │       ├── core.py                # /me, /bootstrap, /events (SSE stream)
+│   │       ├── heart_rate.py          # Heart rate & RHR writes to Firebase RTDB
+│   │       ├── meal.py                # Meal CRUD, food search, macro estimator
+│   │       ├── profile.py             # Profile, macro targets, Cloudinary media upload/delete
+│   │       ├── sleep.py               # Sleep logs
+│   │       ├── steps.py               # Step interval logs
+│   │       └── workout.py             # Workout plans, weekly schedule, logs, exercises
+│   ├── test/                          # Backend unittest suite
+│   ├── utils/                         # JWT/OTP, datetime, metrics, nutrition, workout, SSE broker
+│   ├── app.py                         # Flask app factory, schema checks & dev server entrypoint
+│   ├── config.py                      # Environment configuration loader
+│   ├── email_service.py               # SMTP OTP email sender
+│   ├── firebase_service.py            # Firebase RTDB read/write integration
+│   ├── mock_data.py                   # Realistic multi-week sample data generator
+│   ├── models.py                      # SQLAlchemy ORM models
+│   ├── seed.py                        # Demo user + mock data seeder
+│   ├── seed_exercises.py              # Exercise catalog seeder
+│   ├── check_db.py / reset_db.py      # Database inspection and reset helpers
+│   ├── requirements.txt
+│   └── .env.example
+├── ui/
 │   ├── src/
-│   │   ├── components/            # Shared UI components & layout modules
-│   │   ├── context/               # React Context providers (LanguageContext)
-│   │   ├── i18n/                  # Localization files (English / Vietnamese)
-│   │   ├── pages/                 # Route views (Home, Dashboard, Profile, Auth)
-│   │   ├── routes/                # Client routing configuration
-│   │   ├── services/              # API clients & Axios/Fetch wrappers
-│   │   ├── store/                 # Zustand global authentication state
-│   │   ├── App.tsx                # Root component
-│   │   └── main.tsx               # Application entry point
-│   ├── nginx.conf                 # Production Nginx reverse proxy configuration
-│   ├── Dockerfile                 # Frontend multi-stage container build
-│   ├── package.json               # Node.js dependencies and build scripts
-│   ├── vite.config.ts             # Vite configuration
-│   └── .env.example               # Frontend environment variable template
-│
-├── docker-compose.yml             # Orchestration for DB, API, and UI containers
-├── DB_PASSWORD.txt.example        # Secret template for MySQL root password
-├── TODO.txt                       # Development roadmap notes
-└── README.md                      # Project documentation
+│   │   ├── components/                # Layout (Header, MobileNav), cards, charts, WorkoutPlanner, skeletons
+│   │   ├── config/theme.ts            # Light/dark CSS variable themes
+│   │   ├── context/                   # Language context & provider
+│   │   ├── i18n/translations.ts       # English & Vietnamese string tables
+│   │   ├── pages/                     # Home, Auth, Dashboard, Workouts, WorkoutSession, Nutrition, Profile
+│   │   ├── routes/                    # React Router tree & lazy route preloading
+│   │   ├── services/                  # REST clients, bootstrap prefetch, offline queue, crossTabSync, SSE client
+│   │   ├── store/                     # Zustand stores (auth, nutrition, workout, biometrics, theme, sync queue)
+│   │   ├── styles/global.css          # Base reset, typography, spacing tokens, scrollbars
+│   │   ├── types/                     # TypeScript domain contracts
+│   │   └── utils/                     # Calculators, converters, storage helpers, date/time utilities
+│   ├── index.html
+│   ├── nginx.conf
+│   ├── package.json
+│   ├── vite.config.ts
+│   └── .env.example
+├── design-system/shwi/MASTER.md       # UI token & accessibility reference
+├── docker-compose.yml
+├── DB_PASSWORD.txt.example
+└── README.md
 ```
 
----
+## Local Development
 
-## 🚀 Quickstart: Docker Compose (Recommended)
+### Option 1: Run Services Directly
 
-The quickest and cleanest way to launch the entire stack (Database, API, and UI) is via Docker Compose.
+1. **Backend (`api/`)**:
 
-### 1. Prerequisites
-- Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) (macOS, Windows, or Linux)
-- Ensure Docker daemon is running.
-
-### 2. Clone the Repository
-```bash
-git clone https://github.com/gunnyvukhi/Shwi.git
-cd Shwi
-```
-
-### 3. Initialize Secret & Environment Files
-
-1. **MySQL Root Password Secret**:
-   ```bash
-   cp DB_PASSWORD.txt.example DB_PASSWORD.txt
-   # Set your desired strong root password inside DB_PASSWORD.txt
-   ```
-
-2. **Backend Configuration (`api/.env`)**:
-   ```bash
-   cp api/.env.example api/.env
-   ```
-   *Edit `api/.env` to configure your `SECRET_KEY`, database credentials matching `DB_PASSWORD.txt`, and optional SMTP/Google credentials.*
-
-3. **Frontend Configuration (`ui/.env`)**:
-   ```bash
-   cp ui/.env.example ui/.env
-   ```
-
-### 4. Build and Run the Stack
-```bash
-docker compose up --build -d
-```
-
-### 5. Access the Services
-- 🌐 **Web Application**: [http://localhost](http://localhost)
-- 🔌 **REST API Base**: [http://localhost:5000/api](http://localhost:5000/api)
-- 🗄️ **MySQL Database**: `localhost:3306` (Database: `shwi_db`)
-
-To view live container logs:
-```bash
-docker compose logs -f
-```
-
-To gracefully shut down the stack:
-```bash
-docker compose down
-```
-
----
-
-## 🛠️ Manual Development Setup
-
-If you prefer running services locally without containers during active development:
-
-### 1. Database Setup (MySQL)
-Ensure a MySQL 8.0 instance is running locally:
-```sql
-CREATE DATABASE IF NOT EXISTS shwi_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-```
-
-### 2. Backend Setup (Flask API)
-1. Navigate to the `api` folder and create a virtual environment:
    ```bash
    cd api
    python -m venv .venv
    ```
-2. Activate virtual environment:
-   - **Windows (PowerShell)**:
-     ```powershell
-     .\.venv\Scripts\Activate.ps1
-     ```
-   - **macOS / Linux**:
-     ```bash
-     source .venv/bin/activate
-     ```
-3. Install dependencies:
+
+   Activate the virtual environment:
+
+   - Windows PowerShell: `.\.venv\Scripts\Activate.ps1`
+   - macOS / Linux: `source .venv/bin/activate`
+
+   Install dependencies, configure environment, seed sample data, and start Flask:
+
    ```bash
    pip install -r requirements.txt
-   ```
-4. Configure `.env`:
-   ```bash
    cp .env.example .env
-   ```
-   Ensure `MYSQL_HOST=localhost`, `MYSQL_USER=root`, `MYSQL_PASSWORD=<your_password>`, and `MYSQL_DB=shwi_db` are properly set.
-5. Start the Flask server:
-   ```bash
+   python seed.py
    python app.py
    ```
-   *API will run on [http://localhost:5000](http://localhost:5000)*.
 
-### 3. Frontend Setup (React UI)
-1. Open a new terminal and navigate to the `ui` folder:
+   - Flask listens on `http://localhost:5000` (`threaded=True` for concurrent HTTP and SSE requests).
+   - MySQL 8.0 must be running and reachable with the credentials in `api/.env`; if MySQL does not respond, `app.py` prints an error notice and refuses to start. To seed exercises alone without mock user logs, run `python seed_exercises.py`.
+   - `python seed.py` creates/resets the verified demo account `testuser@shwigym.com` (password: `Password123@`) and prints a 7-day JWT token for API testing.
+
+2. **Frontend (`ui/`)**:
+
    ```bash
    cd ui
-   ```
-2. Install dependencies:
-   ```bash
    npm install
-   ```
-3. Configure `.env`:
-   ```bash
    cp .env.example .env
-   ```
-   Ensure `VITE_API_URL=http://localhost:5000/api`.
-4. Start the Vite development server:
-   ```bash
    npm run dev
    ```
-   *The UI will be accessible at [http://localhost:5173](http://localhost:5173)*.
 
----
+   Vite serves the application at `http://localhost:5173`.
 
-## ⚙️ Environment Variables Reference
+### Option 2: Docker Compose
+
+1. Create required secret and environment files:
+
+   ```bash
+   cp DB_PASSWORD.txt.example DB_PASSWORD.txt
+   cp api/.env.example api/.env
+   cp ui/.env.example ui/.env
+   ```
+
+   Set a root password in `DB_PASSWORD.txt` and matching `MYSQL_PASSWORD` (and `SECRET_KEY` / third-party keys) in `api/.env`. `docker-compose.yml` overrides `MYSQL_HOST=db` for the `api` container.
+
+2. Build and start containers:
+
+   ```bash
+   docker compose up --build -d
+   ```
+
+   Services listen on:
+   - UI (Nginx): `http://localhost`
+   - API (Flask): `http://localhost:5000/api`
+   - MySQL 8.0: `localhost:3306` (`shwi_db`)
+
+   Useful commands:
+
+   ```bash
+   docker compose logs -f
+   docker compose down
+   ```
+
+## Environment Variables
 
 ### Backend (`api/.env`)
 
-| Variable | Required | Default | Description |
-| :--- | :---: | :---: | :--- |
-| `SECRET_KEY` | **Yes** | - | Secret key used for signing JWT tokens and session data |
-| `MYSQL_HOST` | **Yes** | `localhost` | Hostname of the MySQL database (`db` when in Docker) |
-| `MYSQL_PORT` | No | `3306` | Port of MySQL server |
-| `MYSQL_USER` | **Yes** | `root` | Database username |
-| `MYSQL_PASSWORD` | **Yes** | - | Database user password |
-| `MYSQL_DB` | **Yes** | `shwi_db` | Target database name |
-| `CORS_ALLOWED_ORIGINS` | No | `*` | Comma-separated list of allowed origins |
-| `EMAIL_HOST` | No | `smtp.gmail.com` | SMTP host for sending 6-digit OTP emails |
-| `EMAIL_PORT` | No | `587` | SMTP port (typically 587 for TLS) |
-| `EMAIL_HOST_USER` | No | - | SMTP email username |
-| `EMAIL_HOST_PASSWORD` | No | - | SMTP email app password |
-| `GOOGLE_CLIENT_ID` | No | - | Google Cloud OAuth Client ID for token verification |
-| `APPLE_CLIENT_ID` | No | - | Apple Services ID for Sign in with Apple |
-| `CLOUDINARY_CLOUD_NAME`| No | - | Cloudinary cloud identifier for media uploads |
-| `CLOUDINARY_API_KEY` | No | - | Cloudinary API key |
-| `CLOUDINARY_API_SECRET`| No | - | Cloudinary API secret |
-| `CLOUDINARY_UPLOAD_PRESET` | No | - | Cloudinary unsigned upload preset name |
+| Variable | Default | Notes |
+| :--- | :--- | :--- |
+| `SECRET_KEY` | dev fallback in `config.py` | Required in production for signing 7-day HS256 JWT tokens |
+| `DEBUG` / `ENV_NAME` | `True` / `DEV` | App runtime mode flags |
+| `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_DB`, `MYSQL_TEST_DB`, `MYSQL_USER`, `MYSQL_PASSWORD` | `localhost`, `3306`, `shwi_db`, `shwi_db_test`, `root`, empty | MySQL connection settings (MySQL is required; tests use `MYSQL_TEST_DB`) |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Reference allowed origin list |
+| `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` | `smtp.gmail.com`, `587`, empty | SMTP credentials for 6-digit email verification & reset OTPs |
+| `GOOGLE_CLIENT_ID`, `APPLE_CLIENT_ID` | empty | OAuth token audience verification |
+| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `CLOUDINARY_FOLDER`, `CLOUDINARY_UPLOAD_PRESET`, `CLOUDINARY_URL` | `CLOUDINARY_FOLDER=shwi/users`, others empty | Required for `POST /api/user/upload-media` and `DELETE /api/user/media/<type>` (no local image uploads) |
+| `FIREBASE_DATABASE_URL`, `FIREBASE_CREDENTIALS_PATH` | RTDB URL in `config.py`, `firebase-key.json` | Firebase Realtime Database sync for heart rate & resting heart rate |
 
 ### Frontend (`ui/.env`)
 
-| Variable | Required | Default | Description |
-| :--- | :---: | :---: | :--- |
-| `VITE_API_URL` | **Yes** | `http://localhost:5000/api` | Base URL of the backend REST API |
-| `VITE_GOOGLE_CLIENT_ID` | No | - | Google Cloud OAuth 2.0 Web Client ID |
-| `VITE_APPLE_CLIENT_ID` | No | - | Apple OAuth Client identifier |
+| Variable | Default | Notes |
+| :--- | :--- | :--- |
+| `VITE_API_URL` | `http://localhost:5000/api` | Base URL for REST requests and `/user/events` SSE stream |
+| `VITE_GOOGLE_CLIENT_ID` | `dummy_client_id` | Google Cloud OAuth 2.0 Web Client ID |
+| `VITE_APPLE_CLIENT_ID` | empty | Sign in with Apple Services ID |
+| `VITE_FIREBASE_DATABASE_URL` | RTDB URL in `firebaseRealtime.ts` | Client EventSource target for live heart rate (`heart_rate.json`, `resting_heart_rate.json`) |
 
----
+## API Reference
 
-## 📡 API Overview
+Protected routes require `Authorization: Bearer <token>`. Write requests from the web app include `X-Shwi-Client-Id` so the originating tab/device skips redundant SSE refetches.
 
-All API endpoints are prefixed with `/api`. Protected routes require a Bearer token: `Authorization: Bearer <token>`.
+### Health & Authentication
 
-### Authentication (`/api/auth`)
-| Method | Endpoint | Description | Auth Required |
+| Method | Path | Description | Auth |
 | :--- | :--- | :--- | :---: |
-| `POST` | `/api/auth/register` | Register new account & trigger email OTP | No |
-| `POST` | `/api/auth/verify-email-otp` | Verify 6-digit OTP to activate account | No |
-| `POST` | `/api/auth/resend-otp` | Resend verification or password reset OTP | No |
-| `POST` | `/api/auth/login` | Authenticate user & receive JWT token | No |
-| `POST` | `/api/auth/google` | Sign in or register via Google OAuth credential | No |
-| `POST` | `/api/auth/apple` | Sign in or register via Apple Identity token | No |
-| `POST` | `/api/auth/forgot-password` | Request password reset code via email | No |
-| `POST` | `/api/auth/reset-password-otp` | Verify reset OTP and update password | No |
-| `GET` | `/api/auth/me` | Fetch authenticated user info from token | **Yes** |
+| `GET` | `/api/health` | Service health status (`Shwi Gym API`) | No |
+| `POST` | `/api/auth/register` | Register account and dispatch 6-digit email OTP | No |
+| `POST` | `/api/auth/verify-email-otp` | Verify registration OTP and activate account | No |
+| `POST` | `/api/auth/resend-otp` | Resend signup or password-reset OTP | No |
+| `POST` | `/api/auth/login` | Email/password login, returns JWT + user payload | No |
+| `POST` | `/api/auth/google` | Google OAuth sign-in | No |
+| `POST` | `/api/auth/apple` | Apple Identity Token sign-in | No |
+| `POST` | `/api/auth/forgot-password` | Request password reset OTP | No |
+| `POST` | `/api/auth/reset-password-otp` | Verify reset OTP and set new password | No |
+| `POST` | `/api/auth/change-password` | Change password while authenticated | Yes |
 
-### User & Health Services (`/api/user`)
-| Method | Endpoint | Description | Auth Required |
+### User, Bootstrap & Cross-Device Events (`/api/user`)
+
+| Method | Path | Description | Auth |
 | :--- | :--- | :--- | :---: |
-| `GET` | `/api/user/profile` | Retrieve user profile & fitness parameters | **Yes** |
-| `PUT` | `/api/user/profile` | Update profile attributes, goals & bio | **Yes** |
-| `POST` | `/api/user/upload-media` | Upload avatar or wallpaper to Cloudinary | **Yes** |
-| `GET` / `POST` | `/api/user/heart-rate` | Fetch or submit heart rate telemetry logs | **Yes** |
-| `GET` / `POST` | `/api/user/sleep` | Fetch or submit sleep cycle duration & quality | **Yes** |
-| `GET` / `POST` | `/api/user/steps` | Fetch or submit step counts & distance | **Yes** |
-| `GET` / `POST` | `/api/user/workout` | Fetch or submit workout sessions & muscle groups | **Yes** |
-| `GET` / `POST` | `/api/user/food-intake` | Fetch or submit meals and macronutrient data | **Yes** |
-| `GET` | `/api/user/dashboard` | Fetch consolidated telemetry data for charts | Optional |
+| `GET` | `/api/user/me` | Full authenticated user profile and summary metrics | Yes |
+| `GET` | `/api/user/bootstrap` | Single-request startup payload (`user`, `workoutSchedule`, `workoutPlans`, `completedWorkouts`, `nutrition`) | Yes |
+| `GET` | `/api/user/events` | Cross-device SSE stream (`connected`, `sync`, `: ping`), supports `since` query param, `Last-Event-ID` header, and `once=1` | Yes |
+| `GET` / `PUT` | `/api/user/profile` | Read or update athlete profile, goals, body measurements, macro targets, and optional RHR | Yes |
+| `PUT` | `/api/user/profile/target` | Update target weight, step goal, fitness goal, and calorie/macro targets | Yes |
+| `POST` | `/api/user/upload-media` | Upload `avatar` or `wallpaper`/`cover` image (multipart or base64, max 5 MB) to Cloudinary | Yes |
+| `DELETE` | `/api/user/media/<media_type>` | Remove `avatar` or `wallpaper`/`cover` from Cloudinary and profile | Yes |
+| `GET` / `POST` | `/api/user/body-condition` | Fetch latest or record body condition log (weight, height, body fat, muscle mass, BMI) | Yes |
+| `DELETE` | `/api/user/body-condition/<log_id>` | Delete a body condition log entry | Yes |
+| `POST` | `/api/user/heart-rate` | Log instantaneous BPM to Firebase RTDB | Yes |
+| `POST` | `/api/user/resting-heart-rate` | Log resting heart rate (BPM) to Firebase RTDB | Yes |
+| `GET` / `POST` | `/api/user/sleep` | Fetch sleep logs or record sleep duration and stage breakdown | Yes |
+| `GET` / `POST` | `/api/user/steps` | Fetch daily step breakdown or upsert steps for a time interval | Yes |
 
----
+### Workouts & Nutrition (`/api/user`)
 
-## 🌐 Internationalization (i18n)
+| Method | Path | Description | Auth |
+| :--- | :--- | :--- | :---: |
+| `GET` / `POST` | `/api/user/workout` | Paginated workout logs (`status`, `limit`, `offset`) or log a new session | Yes |
+| `GET` | `/api/user/workout/schedule` | Materialize and return schedule for `[startDate, endDate]` from active plan + overrides | Yes |
+| `PUT` | `/api/user/workout/by-date/<date_str>` | Customize workout, toggle rest day, or save date log (`YYYY-MM-DD`) | Yes |
+| `PUT` / `DELETE` | `/api/user/workout/<log_id>` | Update or delete a specific workout log | Yes |
+| `GET` | `/api/user/exercises` | Filterable exercise catalog | Yes |
+| `GET` / `POST` | `/api/user/workout-plans` | List user split plans or create a new plan | Yes |
+| `POST` | `/api/user/workout-plans/<plan_id>/activate` | Set active workout plan and re-materialize future uncustomized days | Yes |
+| `PUT` / `DELETE` | `/api/user/workout-plans/<plan_id>` | Update plan structure or delete a plan | Yes |
+| `GET` / `POST` | `/api/user/meals` | Fetch daily/weekly nutrition summary & meal logs, or log a meal (with optional auto-estimate) | Yes |
+| `PUT` / `DELETE` | `/api/user/meals/<meal_id>` | Edit or remove a meal log entry | Yes |
+| `GET` | `/api/user/foods` | Search catalog foods (`q`, `category`, `limit`) | Yes |
+| `POST` | `/api/user/meals/estimate` | Estimate calories and macros for a food query by grams or servings | Yes |
 
-Shwi features seamless native internationalization supporting:
-- 🇺🇸 **English (`en`)**
-- 🇻🇳 **Vietnamese (`vi`)**
+## Testing & Build Verification
 
-The active language preference is preserved in the client context and automatically applied across all forms, alerts, navigation bars, and health metric summaries.
+Run the backend test suite from `api/` (requires a running MySQL server; uses `MYSQL_TEST_DB`, defaulting to `shwi_db_test`):
 
----
+```bash
+cd api
+python -m unittest discover -s test -t . -v
+```
 
-## 🧪 Testing & Quality Assurance
+Run ESLint, TypeScript type checking, and production bundling from `ui/`:
 
-### Run Frontend Linter & Type Check
 ```bash
 cd ui
 npm run lint
 npm run build
 ```
-
-### Run Backend Integration Tests
-Ensure your backend test server is running:
-```bash
-cd api
-python test_auth_flow.py
-python test_crud_logs.py
-```
-
----
-
-## 🤝 Contributing
-
-Contributions make the open-source community an inspiring place to learn, inspire, and create. Any contributions you make are **greatly appreciated**.
-
-1. Fork the Project
-2. Create your Feature Branch (`git checkout -b feature/AmazingFeature`)
-3. Commit your Changes (`git commit -m 'feat: Add some AmazingFeature'`)
-4. Push to the Branch (`git push origin feature/AmazingFeature`)
-5. Open a Pull Request
-
----
-
-## 📄 License
-
-Distributed under the **MIT License**. See `LICENSE` for more details.
-
----
-
-<div align="center">
-  <sub>Built with ❤️ by <a href="https://github.com/gunnyvukhi">gunnyvukhi</a> and contributors.</sub>
-</div>

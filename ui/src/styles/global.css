@@ -41,20 +41,20 @@
 :root,
 :root[data-theme="dark"],
 .theme-dark {
-  --scrollbar-bg: #0a0a0f;
-  --scrollbar-track-hover: rgba(255, 255, 255, 0.03);
-  --scrollbar-thumb: rgba(148, 163, 184, 0.24);
-  --scrollbar-thumb-hover: rgba(56, 189, 248, 0.58);
-  --scrollbar-thumb-active: #38bdf8;
+  --scrollbar-bg: #0a0a0c;
+  --scrollbar-track-hover: rgba(255, 255, 255, 0.04);
+  --scrollbar-thumb: rgba(155, 157, 166, 0.28);
+  --scrollbar-thumb-hover: rgba(155, 157, 166, 0.48);
+  --scrollbar-thumb-active: #52a8d8;
 }
 
 :root[data-theme="light"],
 .theme-light {
-  --scrollbar-bg: #f4f7fb;
-  --scrollbar-track-hover: rgba(15, 23, 42, 0.04);
-  --scrollbar-thumb: rgba(71, 85, 105, 0.26);
-  --scrollbar-thumb-hover: rgba(2, 132, 199, 0.58);
-  --scrollbar-thumb-active: #0284c7;
+  --scrollbar-bg: #ededf0;
+  --scrollbar-track-hover: rgba(0, 0, 0, 0.04);
+  --scrollbar-thumb: rgba(24, 24, 27, 0.22);
+  --scrollbar-thumb-hover: rgba(24, 24, 27, 0.38);
+  --scrollbar-thumb-active: #1d6f96;
 }
 
 *,
@@ -106,11 +106,7 @@ textarea {
   font-family: var(--font-body);
   padding-bottom: var(--page-bottom-offset);
   transition: background-color 0.28s ease, color 0.28s ease;
-  --content-color1: var(--bg-card);
-  --text-color1: var(--text-main);
-  --navbar-dark-primary: var(--bg-card-solid);
-  --navbar-dark-secondary: var(--border-color);
-  background-image: radial-gradient(var(--bg-depth-1, rgba(255, 255, 255, 0.025)) 1px, transparent 1px);
+  background-image: radial-gradient(var(--bg-dot-pattern, rgba(255, 255, 255, 0.028)) 1px, transparent 1px);
   background-size: 28px 28px;
 }
 
@@ -128,14 +124,6 @@ textarea {
 
 .text-primary {
   color: var(--primary);
-}
-
-.bg-primary {
-  background-color: var(--primary);
-}
-
-.border-primary {
-  border-color: var(--primary);
 }
 
 /* ==========================================================================
@@ -203,7 +191,7 @@ textarea {
 
 /* Accessible Keyboard Focus Indicator */
 :where(a, button, input, select, textarea, summary, [role="button"], [tabindex]):focus-visible {
-  outline: 2px solid var(--primary, #38bdf8);
+  outline: 2px solid var(--primary, #52a8d8);
   outline-offset: 2px;
 }
 

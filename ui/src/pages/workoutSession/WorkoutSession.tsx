@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import './WorkoutSession.css';
 import Header from '../../components/layout/Header';
 import MobileNav from '../../components/layout/MobileNav';
@@ -7,26 +7,38 @@ import { getThemeStyles } from '../../config/theme';
 import { useThemeStore } from '../../store/useThemeStore';
 import { useLanguage } from '../../context/LanguageContext';
 import { PATHS } from '../../routes/paths';
+import { workoutService } from '../../services/workoutService';
+import {
+    addExerciseToDraft,
+    createPreviewDraftFromDay,
+    removeExerciseFromDraft,
+    updateDraftExercise,
+    useWorkoutSessionStore,
+    type WorkoutEditDayTarget,
+    type WorkoutPreviewDraft
+} from '../../store/useWorkoutSessionStore';
+import { useWorkoutStore } from '../../store/useWorkoutStore';
+import {
+    ExercisePickerSkeleton,
+    WorkoutSessionPreviewSkeleton
+} from '../../components/ui/skeleton/PageSkeletons';
+import { playRestChime } from '../../utils/restTimerSound';
+import { getTodayIso } from '../../utils/dateUtils';
+import { formatDurationClock } from '../../utils/timeUtils';
 import {
     DEFAULT_REST_SECONDS,
-    formatDurationClock,
+    filterExerciseCatalog,
     getDayDisplayLabel,
-    getTodayIso,
     stepRepsValue,
-    workoutService
-} from '../../services/workoutService';
-import {
-    summarizeSessionExercises,
-    useWorkoutSessionStore
-} from '../../store/useWorkoutSessionStore';
-import type { ExerciseItem, RoutineExercise } from '../../types/workout';
+    summarizeSessionExercises
+} from '../../utils/workoutUtils';
+import type { RoutineExercise } from '../../types/workout';
 import {
     ArrowLeft,
     Check,
     CheckCircle2,
     Clock,
     Dumbbell,
-    Info,
     Minus,
     Play,
     Plus,
@@ -36,36 +48,11 @@ import {
     X
 } from 'lucide-react';
 
-function playRestChime(): void {
-    try {
-        const AudioCtx =
-            window.AudioContext ||
-            (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-        if (!AudioCtx) return;
-        const ctx = new AudioCtx();
-        const now = ctx.currentTime;
-        const notes = [880, 1046.5];
-        notes.forEach((freq, idx) => {
-            const osc = ctx.createOscillator();
-            const gain = ctx.createGain();
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(freq, now + idx * 0.16);
-            gain.gain.setValueAtTime(0.001, now + idx * 0.16);
-            gain.gain.exponentialRampToValueAtTime(0.16, now + idx * 0.16 + 0.02);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.16 + 0.24);
-            osc.connect(gain);
-            gain.connect(ctx.destination);
-            osc.start(now + idx * 0.16);
-            osc.stop(now + idx * 0.16 + 0.26);
-        });
-        window.setTimeout(() => {
-            void ctx.close().catch(() => {});
-        }, 700);
-    } catch {
-        // Audio playback unavailable or blocked
-    }
-}
-
+/**
+ * Trang quản lý buổi tập luyện gồm các bước: màn hình chờ, xem trước bài tập, đang tập và tổng kết sau buổi tập.
+ * - Input: Không có (đọc dữ liệu từ Zustand, router state và context ngôn ngữ).
+ * - Output: Giao diện React cho trang buổi tập luyện kèm bộ đếm thời gian nghỉ và hộp thoại thêm bài tập.
+ */
 export default function WorkoutSession() {
     const isDarkTheme = useThemeStore((state) => state.isDarkTheme);
     const { t, language } = useLanguage();
@@ -73,9 +60,7 @@ export default function WorkoutSession() {
 
     const {
         session,
-        startPreviewFromDay,
-        beginActiveSession,
-        updatePreviewExercise,
+        startActiveSession,
         updateExerciseRestSeconds,
         updateSetField,
         toggleSetComplete,
@@ -91,36 +76,65 @@ export default function WorkoutSession() {
         clearSession
     } = useWorkoutSessionStore();
 
-    const [nowMs, setNowMs] = useState<number>(() => Date.now());
-    const [exerciseCatalog, setExerciseCatalog] = useState<ExerciseItem[]>(() =>
-        workoutService.getExerciseLibrary()
+    const location = useLocation();
+    const routeState = location.state as {
+        previewDraft?: WorkoutPreviewDraft;
+        editDayTarget?: WorkoutEditDayTarget;
+    } | null;
+    const routePreviewDraft = routeState?.previewDraft ?? null;
+    const routeEditDayTarget = routeState?.editDayTarget ?? null;
+    const [editDayTarget, setEditDayTarget] = useState<WorkoutEditDayTarget | null>(
+        () => routeEditDayTarget
     );
+    const [previewDraft, setPreviewDraft] = useState<WorkoutPreviewDraft | null>(() =>
+        routeEditDayTarget || !session ? routePreviewDraft : null
+    );
+
+    // Xóa dữ liệu bản nháp khỏi router state sau khi đã đọc để tránh khởi tạo lại khi tải lại trang
+    useEffect(() => {
+        if (!routePreviewDraft && !routeEditDayTarget) return;
+        navigate(location.pathname, { replace: true, state: null });
+    }, [routePreviewDraft, routeEditDayTarget, navigate, location.pathname]);
+
+    const isEditDayMode = Boolean(editDayTarget && previewDraft);
+    const activeDraft = isEditDayMode || !session ? previewDraft : null;
+
+    const [nowMs, setNowMs] = useState<number>(() => Date.now());
+    const exerciseCatalog = useWorkoutStore((s) => s.exerciseCatalog);
+    const hasLoadedExerciseCatalog = useWorkoutStore((s) => s.hasLoadedExerciseCatalog);
     const [showPickerModal, setShowPickerModal] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
     const [confirmDiscard, setConfirmDiscard] = useState(false);
-    const [isFinishing, setIsFinishing] = useState(false);
-    const [isSyncingPlan, setIsSyncingPlan] = useState(false);
+    const [isStartingToday, setIsStartingToday] = useState(false);
     const [actionError, setActionError] = useState<string | null>(null);
     const [restFinishedLabel, setRestFinishedLabel] = useState<string | null>(null);
     const lastChimedEndAtRef = useRef<number | null>(null);
 
+    // Tải thư viện bài tập từ API nếu bộ nhớ tạm hoặc localStorage chưa có dữ liệu
     useEffect(() => {
-        if (exerciseCatalog.length === 0) {
-            void workoutService.fetchExercisesFromApi().then(setExerciseCatalog);
-        }
-    }, [exerciseCatalog.length]);
+        void useWorkoutStore.getState().ensureExerciseCatalog();
+    }, []);
 
+    const activeSessionKey = !isEditDayMode && session?.phase === 'active' ? session.sessionId : null;
+
+    // Cập nhật mốc thời gian hiện tại mỗi giây khi đang tập để đồng hồ đếm chính xác
     useEffect(() => {
-        if (!session || session.phase !== 'active') return;
-        setNowMs(Date.now());
+        if (!activeSessionKey) return;
+        const initTimerId = window.setTimeout(() => {
+            setNowMs(Date.now());
+        }, 0);
         const intervalId = window.setInterval(() => {
             setNowMs(Date.now());
         }, 1000);
-        return () => window.clearInterval(intervalId);
-    }, [session?.phase, session?.sessionId]);
+        return () => {
+            window.clearTimeout(initTimerId);
+            window.clearInterval(intervalId);
+        };
+    }, [activeSessionKey]);
 
+    // Theo dõi đồng hồ nghỉ: phát âm thanh báo hết giờ và hiển thị nhãn thông báo khi đếm về 0
     useEffect(() => {
-        if (!session?.restTimer.isRunning || !session.restTimer.endAt) return;
+        if (isEditDayMode || !session?.restTimer.isRunning || !session.restTimer.endAt) return;
         if (nowMs >= session.restTimer.endAt) {
             if (lastChimedEndAtRef.current !== session.restTimer.endAt) {
                 lastChimedEndAtRef.current = session.restTimer.endAt;
@@ -134,6 +148,7 @@ export default function WorkoutSession() {
             clearRestTimer();
         }
     }, [
+        isEditDayMode,
         nowMs,
         session?.restTimer.isRunning,
         session?.restTimer.endAt,
@@ -144,6 +159,7 @@ export default function WorkoutSession() {
         t
     ]);
 
+    // Tự động ẩn thông báo hết giờ nghỉ sau 5 giây
     useEffect(() => {
         if (!restFinishedLabel) return;
         const timeoutId = window.setTimeout(() => {
@@ -152,6 +168,7 @@ export default function WorkoutSession() {
         return () => window.clearTimeout(timeoutId);
     }, [restFinishedLabel]);
 
+    // Đóng hộp thoại chọn bài tập khi người dùng nhấn phím Escape
     useEffect(() => {
         if (!showPickerModal) return;
         const onKeyDown = (e: KeyboardEvent) => {
@@ -163,117 +180,215 @@ export default function WorkoutSession() {
         return () => document.removeEventListener('keydown', onKeyDown);
     }, [showPickerModal]);
 
-    const filteredExercises = useMemo(() => {
-        const q = searchQuery.trim().toLowerCase();
-        const matches = !q
-            ? exerciseCatalog
-            : exerciseCatalog.filter((ex) => {
-                  const muscleLabel = (t(`muscles.${ex.targetMuscle}`) || '').toLowerCase();
-                  return (
-                      ex.name.toLowerCase().includes(q) ||
-                      ex.nameVi.toLowerCase().includes(q) ||
-                      (ex.slug || '').toLowerCase().includes(q) ||
-                      String(ex.equipment || '').toLowerCase().includes(q) ||
-                      ex.targetMuscle.toLowerCase().includes(q) ||
-                      muscleLabel.includes(q) ||
-                      String(ex.category || '').toLowerCase().includes(q)
-                  );
-              });
-        return matches.slice(0, 80);
-    }, [exerciseCatalog, searchQuery, t]);
+    // Lọc danh sách bài tập theo từ khóa tìm kiếm và tên nhóm cơ đã dịch
+    const filteredExercises = useMemo(
+        () =>
+            filterExerciseCatalog(
+                exerciseCatalog,
+                searchQuery,
+                (muscle) => t(`muscles.${muscle}`)
+            ),
+        [exerciseCatalog, searchQuery, t]
+    );
 
-    const handleStartTodayDirectly = () => {
-        const activeId = workoutService.getActiveRoutineId();
-        const routines = workoutService.getAllRoutines();
-        const activeRoutine = activeId ? routines.find((r) => r.id === activeId) : undefined;
-        if (!activeRoutine) {
-            navigate(PATHS.WORKOUTS);
+    /**
+     * Tải lịch tập hôm nay từ API và tạo bản xem trước để bắt đầu tập ngay; nếu là ngày nghỉ hoặc chưa có lịch thì chuyển về trang kế hoạch tập.
+     * - Input: Không có.
+     * - Output: Promise<void> (cập nhật state `previewDraft` hoặc điều hướng sang `PATHS.WORKOUTS`).
+     */
+    const handleStartTodayDirectly = async () => {
+        if (isStartingToday) return;
+        setIsStartingToday(true);
+        try {
+            const [{ routines }, todayDay] = await Promise.all([
+                workoutService.fetchPlansFromApi(),
+                workoutService.fetchTodayScheduleDay()
+            ]);
+
+            if (!todayDay || todayDay.isRestDay) {
+                navigate(PATHS.WORKOUTS);
+                return;
+            }
+
+            const matchedRoutine =
+                routines.find((r) => r.id === todayDay.sourceRoutineId) ||
+                routines.find((r) => r.id === workoutService.getActiveRoutineId()) ||
+                routines[0];
+            const fallbackLabel = t('workout.sessionLabel', {
+                val: todayDay.dayOrder ?? todayDay.dayOfWeek + 1
+            });
+            setPreviewDraft(
+                createPreviewDraftFromDay({
+                    routineId: matchedRoutine?.id || '',
+                    routineName: matchedRoutine?.name || '',
+                    day: todayDay,
+                    dayTitle: getDayDisplayLabel(todayDay, fallbackLabel)
+                })
+            );
+        } finally {
+            setIsStartingToday(false);
+        }
+    };
+
+    /**
+     * Chuyển bản xem trước hiện tại thành buổi tập đang diễn ra và đặt lại các trạng thái thông báo tạm thời.
+     * - Input: Không có (đọc dữ liệu từ state `previewDraft`).
+     * - Output: Không trả về.
+     */
+    const handleBeginWorkout = () => {
+        if (!previewDraft || previewDraft.exercises.length === 0) return;
+        startActiveSession(previewDraft);
+        setPreviewDraft(null);
+        setConfirmDiscard(false);
+        setActionError(null);
+    };
+
+    /**
+     * Hủy bản xem trước hoặc hủy chỉnh sửa ngày tập, đóng hộp thoại chọn bài tập và quay lại trang kế hoạch tập.
+     * - Input: Không có (đọc `editDayTarget` để giữ lại tuần và ngày đang xem nếu có).
+     * - Output: Không trả về; đặt lại state nháp và điều hướng về `PATHS.WORKOUTS`.
+     */
+    const handleDiscardDraft = () => {
+        const returnTarget = editDayTarget;
+        setPreviewDraft(null);
+        setEditDayTarget(null);
+        setShowPickerModal(false);
+        setSearchQuery('');
+        setActionError(null);
+        if (returnTarget) {
+            navigate(PATHS.WORKOUTS, {
+                state: {
+                    returnWeekOffset: returnTarget.weekOffset,
+                    returnDayIndex: returnTarget.dayOfWeek
+                }
+            });
             return;
         }
-        const progress = workoutService.getActiveCycleProgress();
-        const todayWeek = workoutService.getWeeklySchedule(0);
-        const todayIso = getTodayIso();
-        const todayDay =
-            (progress ? todayWeek.find((d) => d.dayOfWeek === progress.currentDayIndex) : undefined) ||
-            todayWeek.find((d) => d.date === todayIso) ||
-            todayWeek[0];
+        navigate(PATHS.WORKOUTS);
+    };
 
-        if (!todayDay || todayDay.isRestDay) {
-            navigate(PATHS.WORKOUTS);
-            return;
-        }
-
-        const fallbackLabel = t('workout.sessionLabel', {
-            val: todayDay.dayOrder ?? todayDay.dayOfWeek + 1
-        });
-        startPreviewFromDay({
-            routineId: activeRoutine.id,
-            routineName: activeRoutine.name,
-            day: todayDay,
-            dayTitle: getDayDisplayLabel(todayDay, fallbackLabel)
+    /**
+     * Lưu danh sách bài tập vừa chỉnh sửa của một ngày trên lịch tuần theo chế độ lạc quan và quay lại trang kế hoạch ngay.
+     */
+    const handleSaveEditedDay = () => {
+        if (!previewDraft || !editDayTarget) return;
+        const summarized = summarizeSessionExercises(previewDraft.exercises);
+        useWorkoutStore.getState().saveDayExercisesOptimistic(
+            {
+                date: editDayTarget.date,
+                dayOfWeek: editDayTarget.dayOfWeek,
+                weekOffset: editDayTarget.weekOffset,
+                exercises: summarized,
+                title: previewDraft.dayTitle,
+                planDetailId: previewDraft.planDetailId,
+                dayOrder: previewDraft.dayOrder,
+                planDayIndex: previewDraft.planDayIndex,
+                routineId: editDayTarget.routineId
+            },
+            { error: t('workout.toastActionError') }
+        );
+        const savedTitle = previewDraft.dayTitle;
+        const target = editDayTarget;
+        setPreviewDraft(null);
+        setEditDayTarget(null);
+        setShowPickerModal(false);
+        setSearchQuery('');
+        navigate(PATHS.WORKOUTS, {
+            state: {
+                sessionToast: t('workout.toastDayUpdated', { title: savedTitle }),
+                returnWeekOffset: target.weekOffset,
+                returnDayIndex: target.dayOfWeek
+            }
         });
     };
 
-    const handleFinishWorkout = async () => {
-        if (!session || isFinishing) return;
-        setActionError(null);
-        setIsFinishing(true);
-        try {
-            const elapsedMs = session.startedAt ? Math.max(60_000, Date.now() - session.startedAt) : 60_000;
-            const durationMinutes = Math.max(1, Math.round(elapsedMs / 60_000));
-            const summarized: RoutineExercise[] = summarizeSessionExercises(session.exercises);
+    /**
+     * Cập nhật thông số (số set, số reps, mức tạ kg hoặc thời gian nghỉ) cho một bài tập trong bản xem trước.
+     * - Input: `exId` (ID bài tập cần sửa) và `patch` (các trường thông số muốn cập nhật).
+     * - Output: Không trả về (cập nhật state `previewDraft`).
+     */
+    const handleUpdatePreviewExercise = (
+        exId: string,
+        patch: {
+            setsCount?: number;
+            reps?: string;
+            weightKg?: number;
+            restSeconds?: number;
+        }
+    ) => {
+        setPreviewDraft((prev) => (prev ? updateDraftExercise(prev, exId, patch) : prev));
+    };
 
-            const result = await workoutService.completeWorkoutSession({
+    /**
+     * Xóa một bài tập khỏi bản xem trước buổi tập.
+     * - Input: `exId` (ID bài tập cần xóa).
+     * - Output: Không trả về (cập nhật state `previewDraft`).
+     */
+    const handleRemovePreviewExercise = (exId: string) => {
+        setPreviewDraft((prev) => (prev ? removeExerciseFromDraft(prev, exId) : prev));
+    };
+
+    /**
+     * Tổng hợp thời lượng tập và danh sách bài tập đã thực hiện, cập nhật lạc quan ngay vào lịch/PR/thống kê và đồng bộ ngầm.
+     */
+    const handleFinishWorkout = () => {
+        if (!session) return;
+        const elapsedMs = session.startedAt ? Math.max(60_000, Date.now() - session.startedAt) : 60_000;
+        const durationMinutes = Math.max(1, Math.round(elapsedMs / 60_000));
+        const summarized: RoutineExercise[] = summarizeSessionExercises(session.exercises);
+
+        useWorkoutStore.getState().completeSessionOptimistic(
+            {
                 routineId: session.routineId,
                 dayOfWeek: session.dayOfWeek,
+                planDayIndex: session.planDayIndex,
                 planDetailId: session.planDetailId,
                 workoutName: session.dayTitle,
                 workoutDate: session.date || getTodayIso(),
                 durationMinutes,
                 exercises: summarized
-            });
-            markSessionCompleted(result.logId);
-        } catch (err) {
-            setActionError(err instanceof Error ? err.message : 'Failed to finish workout session');
-        } finally {
-            setIsFinishing(false);
-        }
+            },
+            { error: t('workout.toastActionError') }
+        );
+        markSessionCompleted(null);
     };
 
-    const handleUpdatePlanToSession = async () => {
-        if (!session || isSyncingPlan) return;
-        setActionError(null);
-        setIsSyncingPlan(true);
-        try {
-            const summarized = summarizeSessionExercises(session.exercises);
-            await workoutService.applySessionExercisesToPlan(
-                session.routineId,
-                session.dayOfWeek,
-                summarized
-            );
-            markPlanSynced();
-            const planName = session.routineName;
-            clearSession();
-            navigate(PATHS.WORKOUTS, {
-                state: {
-                    sessionToast: t('workout.toastPlanUpdatedFromSession', { name: planName })
-                }
-            });
-        } catch (err) {
-            setActionError(err instanceof Error ? err.message : 'Failed to update workout plan');
-        } finally {
-            setIsSyncingPlan(false);
-        }
+    /**
+     * Đồng bộ danh sách bài tập vừa tập vào kế hoạch gốc theo chế độ lạc quan rồi quay về trang kế hoạch ngay.
+     */
+    const handleUpdatePlanToSession = () => {
+        if (!session) return;
+        const summarized = summarizeSessionExercises(session.exercises);
+        useWorkoutStore.getState().applySessionExercisesToPlanOptimistic(
+            session.routineId,
+            session.planDayIndex ?? session.dayOfWeek,
+            summarized,
+            session.planDetailId,
+            { error: t('workout.toastActionError') }
+        );
+        markPlanSynced();
+        const planName = session.routineName;
+        clearSession();
+        navigate(PATHS.WORKOUTS, {
+            state: {
+                sessionToast: t('workout.toastPlanUpdatedFromSession', { name: planName })
+            }
+        });
     };
 
+    /**
+     * Đóng phiên tập đã hoàn thành mà giữ nguyên kế hoạch tập gốc, sau đó quay về trang tập luyện.
+     * - Input: Không có.
+     * - Output: Không trả về.
+     */
     const handleKeepOriginalPlan = () => {
         clearSession();
         navigate(PATHS.WORKOUTS);
     };
 
-    const totalSets = session
-        ? session.exercises.reduce((acc, ex) => acc + ex.sets.length, 0)
-        : 0;
+    // Tính các chỉ số tiến độ buổi tập và thời gian còn lại của bộ đếm nghỉ
+    const displayedExercises = activeDraft ? activeDraft.exercises : (session?.exercises ?? []);
+    const totalSets = displayedExercises.reduce((acc, ex) => acc + ex.sets.length, 0);
     const completedSets = session
         ? session.exercises.reduce(
               (acc, ex) => acc + ex.sets.filter((s) => s.completed).length,
@@ -299,7 +414,13 @@ export default function WorkoutSession() {
             <Header activeNav="exercise" />
 
             <main className="workout-session-main">
-                {!session ? (
+                {/* Khung xương khi đang tải buổi tập hôm nay trực tiếp */}
+                {!activeDraft && !session && isStartingToday && (
+                    <WorkoutSessionPreviewSkeleton />
+                )}
+
+                {/* Trạng thái trống khi chưa có buổi tập đang diễn ra hoặc bản xem trước */}
+                {!activeDraft && !session && !isStartingToday && (
                     <section className="session-empty-card">
                         <div className="session-empty-icon">
                             <Dumbbell size={26} aria-hidden="true" />
@@ -318,14 +439,21 @@ export default function WorkoutSession() {
                             <button
                                 type="button"
                                 className="btn-session-primary"
-                                onClick={handleStartTodayDirectly}
+                                onClick={() => {
+                                    void handleStartTodayDirectly();
+                                }}
+                                disabled={isStartingToday}
+                                aria-busy={isStartingToday}
                             >
                                 <Play size={15} aria-hidden="true" />
                                 <span>{t('workout.sessionStartNowBtn')}</span>
                             </button>
                         </div>
                     </section>
-                ) : session.phase === 'preview' ? (
+                )}
+
+                {/* Chế độ xem trước hoặc chỉnh sửa ngày tập: sửa số set, reps, mức tạ, thời gian nghỉ và lưu hoặc bắt đầu */}
+                {activeDraft && (
                     <>
                         <div className="session-header-card">
                             <div className="session-header-top">
@@ -333,50 +461,61 @@ export default function WorkoutSession() {
                                     <button
                                         type="button"
                                         className="btn-session-back"
-                                        onClick={() => {
-                                            clearSession();
-                                            navigate(PATHS.WORKOUTS);
-                                        }}
+                                        onClick={handleDiscardDraft}
                                         title={t('workout.sessionBackToPlanner')}
                                         aria-label={t('workout.sessionBackToPlanner')}
                                     >
                                         <ArrowLeft size={18} aria-hidden="true" />
                                     </button>
                                     <div className="session-title-meta">
-                                        <span className="session-phase-badge">
-                                            {t('workout.sessionPreviewBadge')}
-                                        </span>
-                                        <h1 className="session-main-title">{session.dayTitle}</h1>
+                                        <h1 className="session-main-title">{activeDraft.dayTitle}</h1>
                                         <span className="session-plan-sub">
-                                            {session.routineName} ·{' '}
-                                            {t('workout.exercisesCount', {
-                                                val: session.exercises.length
+                                            {activeDraft.routineName ? `${activeDraft.routineName} · ` : ''}
+                                            {t('workout.setsCount', {
+                                                val: totalSets
                                             })}
                                         </span>
                                     </div>
                                 </div>
 
                                 <div className="session-header-right">
-                                    <button
-                                        type="button"
-                                        className="btn-session-primary"
-                                        onClick={beginActiveSession}
-                                        disabled={session.exercises.length === 0}
-                                    >
-                                        <Play size={15} aria-hidden="true" />
-                                        <span>{t('workout.sessionBeginWorkoutBtn')}</span>
-                                    </button>
+                                    {isEditDayMode ? (
+                                        <button
+                                            type="button"
+                                            className="btn-session-primary"
+                                            onClick={handleSaveEditedDay}
+                                        >
+                                            <Check size={16} aria-hidden="true" />
+                                            <span>{t('workout.editDayDoneBtn')}</span>
+                                        </button>
+                                    ) : (
+                                        <button
+                                            type="button"
+                                            className="btn-session-primary"
+                                            onClick={handleBeginWorkout}
+                                            disabled={activeDraft.exercises.length === 0}
+                                        >
+                                            <Play size={15} aria-hidden="true" />
+                                            <span>{t('workout.sessionBeginWorkoutBtn')}</span>
+                                        </button>
+                                    )}
                                 </div>
                             </div>
                         </div>
 
-                        <div className="session-notice-banner" role="note">
-                            <Info size={18} aria-hidden="true" />
-                            <span>{t('workout.sessionPreviewNote')}</span>
-                        </div>
+                        {actionError && (
+                            <div className="session-error-msg" role="alert">
+                                {actionError}
+                            </div>
+                        )}
 
                         <div className="session-exercises-stack">
-                            {session.exercises.map((ex, idx) => {
+                            {activeDraft.exercises.length === 0 ? (
+                                <div className="session-draft-empty">
+                                    {t('workout.noExercisesYet')}
+                                </div>
+                            ) : (
+                                activeDraft.exercises.map((ex, idx) => {
                                 const firstSet = ex.sets[0] || { reps: '10', weightKg: 0 };
                                 return (
                                     <div key={ex.id} className="session-preview-row">
@@ -401,7 +540,7 @@ export default function WorkoutSession() {
                                                     type="button"
                                                     className="btn-session-step"
                                                     onClick={() =>
-                                                        updatePreviewExercise(ex.id, {
+                                                        handleUpdatePreviewExercise(ex.id, {
                                                             setsCount: Math.max(
                                                                 1,
                                                                 ex.sets.length - 1
@@ -420,7 +559,7 @@ export default function WorkoutSession() {
                                                     max={20}
                                                     value={ex.sets.length}
                                                     onChange={(e) =>
-                                                        updatePreviewExercise(ex.id, {
+                                                        handleUpdatePreviewExercise(ex.id, {
                                                             setsCount: Math.min(
                                                                 20,
                                                                 Math.max(
@@ -436,7 +575,7 @@ export default function WorkoutSession() {
                                                     type="button"
                                                     className="btn-session-step"
                                                     onClick={() =>
-                                                        updatePreviewExercise(ex.id, {
+                                                        handleUpdatePreviewExercise(ex.id, {
                                                             setsCount: Math.min(
                                                                 20,
                                                                 ex.sets.length + 1
@@ -458,7 +597,7 @@ export default function WorkoutSession() {
                                                     type="button"
                                                     className="btn-session-step"
                                                     onClick={() =>
-                                                        updatePreviewExercise(ex.id, {
+                                                        handleUpdatePreviewExercise(ex.id, {
                                                             reps: stepRepsValue(firstSet.reps, -1)
                                                         })
                                                     }
@@ -472,7 +611,7 @@ export default function WorkoutSession() {
                                                     inputMode="numeric"
                                                     value={firstSet.reps}
                                                     onChange={(e) =>
-                                                        updatePreviewExercise(ex.id, {
+                                                        handleUpdatePreviewExercise(ex.id, {
                                                             reps: e.target.value
                                                         })
                                                     }
@@ -482,7 +621,7 @@ export default function WorkoutSession() {
                                                     type="button"
                                                     className="btn-session-step"
                                                     onClick={() =>
-                                                        updatePreviewExercise(ex.id, {
+                                                        handleUpdatePreviewExercise(ex.id, {
                                                             reps: stepRepsValue(firstSet.reps, 1)
                                                         })
                                                     }
@@ -503,7 +642,7 @@ export default function WorkoutSession() {
                                                     step="any"
                                                     value={firstSet.weightKg}
                                                     onChange={(e) =>
-                                                        updatePreviewExercise(ex.id, {
+                                                        handleUpdatePreviewExercise(ex.id, {
                                                             weightKg: Math.max(
                                                                 0,
                                                                 Number(e.target.value) || 0
@@ -520,7 +659,7 @@ export default function WorkoutSession() {
                                                     type="button"
                                                     className="btn-session-step"
                                                     onClick={() =>
-                                                        updatePreviewExercise(ex.id, {
+                                                        handleUpdatePreviewExercise(ex.id, {
                                                             restSeconds: Math.max(
                                                                 0,
                                                                 ex.restSeconds - 15
@@ -541,7 +680,7 @@ export default function WorkoutSession() {
                                                     value={ex.restSeconds}
                                                     onChange={(e) => {
                                                         const raw = Number(e.target.value);
-                                                        updatePreviewExercise(ex.id, {
+                                                        handleUpdatePreviewExercise(ex.id, {
                                                             restSeconds: Number.isNaN(raw)
                                                                 ? DEFAULT_REST_SECONDS
                                                                 : raw
@@ -553,7 +692,7 @@ export default function WorkoutSession() {
                                                     type="button"
                                                     className="btn-session-step"
                                                     onClick={() =>
-                                                        updatePreviewExercise(ex.id, {
+                                                        handleUpdatePreviewExercise(ex.id, {
                                                             restSeconds: Math.min(
                                                                 600,
                                                                 ex.restSeconds + 15
@@ -573,7 +712,7 @@ export default function WorkoutSession() {
                                             <button
                                                 type="button"
                                                 className="btn-session-del"
-                                                onClick={() => removeExerciseFromSession(ex.id)}
+                                                onClick={() => handleRemovePreviewExercise(ex.id)}
                                                 title={t('workout.removeExercise')}
                                                 aria-label={t('workout.removeExercise')}
                                             >
@@ -582,7 +721,8 @@ export default function WorkoutSession() {
                                         </div>
                                     </div>
                                 );
-                            })}
+                            })
+                            )}
                         </div>
 
                         <div className="session-bottom-bar">
@@ -598,84 +738,25 @@ export default function WorkoutSession() {
                                 <span>{t('workout.addExercise')}</span>
                             </button>
 
-                            <button
-                                type="button"
-                                className="btn-session-primary"
-                                onClick={beginActiveSession}
-                                disabled={session.exercises.length === 0}
-                            >
-                                <Play size={15} aria-hidden="true" />
-                                <span>{t('workout.sessionBeginWorkoutBtn')}</span>
-                            </button>
+                            <div className="session-bottom-actions-right">
+                                <button
+                                    type="button"
+                                    className="btn-session-danger-ghost"
+                                    onClick={handleDiscardDraft}
+                                >
+                                    <X size={15} aria-hidden="true" />
+                                    <span>{t('workout.sessionPreviewDiscardBtn')}</span>
+                                </button>
+                            </div>
                         </div>
                     </>
-                ) : session.phase === 'active' ? (
+                )}
+
+                {/* Chế độ đang tập: hiển thị đồng hồ tổng, bộ đếm nghỉ và bảng ghi nhận từng set */}
+                {!activeDraft && session && session.phase === 'active' && (
                     <>
-                        <div className="session-header-card is-sticky">
-                            <div className="session-header-top">
-                                <div className="session-header-left">
-                                    <button
-                                        type="button"
-                                        className="btn-session-back"
-                                        onClick={() => navigate(PATHS.WORKOUTS)}
-                                        title={t('workout.sessionBackToPlanner')}
-                                        aria-label={t('workout.sessionBackToPlanner')}
-                                    >
-                                        <ArrowLeft size={18} aria-hidden="true" />
-                                    </button>
-                                    <div className="session-title-meta">
-                                        <span className="session-phase-badge">
-                                            {t('workout.sessionLiveBadge')}
-                                        </span>
-                                        <h1 className="session-main-title">{session.dayTitle}</h1>
-                                        <span className="session-plan-sub">{session.routineName}</span>
-                                    </div>
-                                </div>
-
-                                <div className="session-header-right">
-                                    {confirmDiscard ? (
-                                        <div className="session-discard-confirm" role="group">
-                                            <span>{t('workout.sessionDiscardConfirmPrompt')}</span>
-                                            <button
-                                                type="button"
-                                                className="btn-discard-yes"
-                                                onClick={() => {
-                                                    clearSession();
-                                                    navigate(PATHS.WORKOUTS);
-                                                }}
-                                            >
-                                                {t('workout.sessionDiscardConfirmYes')}
-                                            </button>
-                                            <button
-                                                type="button"
-                                                className="btn-discard-no"
-                                                onClick={() => setConfirmDiscard(false)}
-                                            >
-                                                {t('common.cancel')}
-                                            </button>
-                                        </div>
-                                    ) : (
-                                        <button
-                                            type="button"
-                                            className="btn-session-danger-ghost"
-                                            onClick={() => setConfirmDiscard(true)}
-                                        >
-                                            <X size={15} aria-hidden="true" />
-                                            <span>{t('workout.sessionDiscardBtn')}</span>
-                                        </button>
-                                    )}
-
-                                    <button
-                                        type="button"
-                                        className="btn-session-finish"
-                                        onClick={handleFinishWorkout}
-                                        disabled={isFinishing || session.exercises.length === 0}
-                                    >
-                                        <CheckCircle2 size={16} aria-hidden="true" />
-                                        <span>{t('workout.sessionFinishBtn')}</span>
-                                    </button>
-                                </div>
-                            </div>
+                        <div className="session-header-card is-active-compact">
+                            <h1 className="session-sr-only">{session.dayTitle}</h1>
 
                             <div className="session-live-metrics">
                                 <div className="session-clock-pill" aria-label={t('workout.sessionElapsedLabel')}>
@@ -690,7 +771,17 @@ export default function WorkoutSession() {
                                 </div>
 
                                 <div className="session-progress-wrap">
-                                    <div className="session-progress-bar" aria-hidden="true">
+                                    <div
+                                        className="session-progress-bar"
+                                        role="progressbar"
+                                        aria-valuenow={progressPct}
+                                        aria-valuemin={0}
+                                        aria-valuemax={100}
+                                        aria-label={t('workout.sessionSetsCount', {
+                                            done: completedSets,
+                                            total: totalSets
+                                        })}
+                                    >
                                         <div
                                             className="session-progress-fill"
                                             style={{ width: `${progressPct}%` }}
@@ -1008,19 +1099,55 @@ export default function WorkoutSession() {
                                 <span>{t('workout.addExercise')}</span>
                             </button>
 
-                            <button
-                                type="button"
-                                className="btn-session-finish"
-                                onClick={handleFinishWorkout}
-                                disabled={isFinishing || session.exercises.length === 0}
-                            >
-                                <CheckCircle2 size={16} aria-hidden="true" />
-                                <span>{t('workout.sessionFinishBtn')}</span>
-                            </button>
+                            <div className="session-bottom-actions-right">
+                                {confirmDiscard ? (
+                                    <div className="session-discard-confirm" role="group">
+                                        <span>{t('workout.sessionDiscardConfirmPrompt')}</span>
+                                        <button
+                                            type="button"
+                                            className="btn-discard-yes"
+                                            onClick={() => {
+                                                clearSession();
+                                                navigate(PATHS.WORKOUTS);
+                                            }}
+                                        >
+                                            {t('workout.sessionDiscardConfirmYes')}
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="btn-discard-no"
+                                            onClick={() => setConfirmDiscard(false)}
+                                        >
+                                            {t('common.cancel')}
+                                        </button>
+                                    </div>
+                                ) : (
+                                    <button
+                                        type="button"
+                                        className="btn-session-danger-ghost"
+                                        onClick={() => setConfirmDiscard(true)}
+                                    >
+                                        <X size={15} aria-hidden="true" />
+                                        <span>{t('workout.sessionDiscardBtn')}</span>
+                                    </button>
+                                )}
+
+                                <button
+                                    type="button"
+                                    className="btn-session-finish"
+                                    onClick={handleFinishWorkout}
+                                    disabled={session.exercises.length === 0}
+                                >
+                                    <CheckCircle2 size={16} aria-hidden="true" />
+                                    <span>{t('workout.sessionFinishBtn')}</span>
+                                </button>
+                            </div>
                         </div>
                     </>
-                ) : (
-                    /* Completed Summary + Optional Plan Update */
+                )}
+
+                {!activeDraft && session && session.phase === 'completed' && (
+                    /* Tổng kết buổi tập đã hoàn thành + tùy chọn cập nhật lại kế hoạch gốc */
                     (() => {
                         const durationMins =
                             session.startedAt && session.finishedAt
@@ -1126,20 +1253,14 @@ export default function WorkoutSession() {
                                             type="button"
                                             className="btn-session-primary"
                                             onClick={handleUpdatePlanToSession}
-                                            disabled={isSyncingPlan}
                                         >
                                             <Check size={16} aria-hidden="true" />
-                                            <span>
-                                                {isSyncingPlan
-                                                    ? t('workout.sessionUpdatingPlanBtn')
-                                                    : t('workout.sessionUpdatePlanBtn')}
-                                            </span>
+                                            <span>{t('workout.sessionUpdatePlanBtn')}</span>
                                         </button>
                                         <button
                                             type="button"
                                             className="btn-session-secondary"
                                             onClick={handleKeepOriginalPlan}
-                                            disabled={isSyncingPlan}
                                         >
                                             <span>{t('workout.sessionKeepPlanBtn')}</span>
                                         </button>
@@ -1151,6 +1272,7 @@ export default function WorkoutSession() {
                 )}
             </main>
 
+            {/* Hộp thoại tìm kiếm và thêm bài tập vào buổi tập hoặc bản xem trước */}
             {showPickerModal && (
                 <div
                     className="session-picker-backdrop"
@@ -1187,7 +1309,9 @@ export default function WorkoutSession() {
                         </div>
 
                         <div className="session-picker-list">
-                            {filteredExercises.length === 0 ? (
+                            {!hasLoadedExerciseCatalog && exerciseCatalog.length === 0 ? (
+                                <ExercisePickerSkeleton />
+                            ) : filteredExercises.length === 0 ? (
                                 <div className="picker-item-sub">
                                     {t('workout.noMatchingExercises')}
                                 </div>
@@ -1197,7 +1321,13 @@ export default function WorkoutSession() {
                                         key={libEx.dbId ?? libEx.id}
                                         className="session-picker-item"
                                         onClick={() => {
-                                            addExerciseToSession(libEx);
+                                            if (activeDraft) {
+                                                setPreviewDraft((prev) =>
+                                                    prev ? addExerciseToDraft(prev, libEx) : prev
+                                                );
+                                            } else if (session?.phase === 'active') {
+                                                addExerciseToSession(libEx);
+                                            }
                                             setShowPickerModal(false);
                                             setSearchQuery('');
                                         }}

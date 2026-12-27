@@ -13,6 +13,11 @@ interface PasswordInputGroupProps {
   label?: string;
 }
 
+/**
+ * Nhóm ô nhập mật khẩu có nút ẩn/hiện mật khẩu và liên kết quên mật khẩu tùy chọn.
+ * - Input: props chính gồm `password`, `setPassword`, `label` và `showForgotPassword`.
+ * - Output: Khối nhập mật khẩu hỗ trợ bật/tắt hiển thị ký tự.
+ */
 const PasswordInputGroup: React.FC<PasswordInputGroupProps> = ({
   showForgotPassword = true,
   password,

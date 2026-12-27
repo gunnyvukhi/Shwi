@@ -1,0 +1,917 @@
+/* Self-Contained Per-Page & Per-Component Skeleton Layouts (1:1 Zero-CLS Parity) */
+
+/* ==========================================================================
+   APP CHROME: FIXED HEADER & MOBILE BOTTOM NAV
+   ========================================================================== */
+.shwi-skel-header-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--header-height, 4rem);
+  background: var(--nav-bg);
+  border-bottom: 1px solid var(--border-color);
+  box-shadow: var(--nav-shadow, none);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  display: flex;
+  align-items: center;
+  z-index: 40;
+}
+
+.shwi-skel-header-inner {
+  width: 100%;
+  max-width: var(--container-max, 1340px);
+  margin: 0 auto;
+  padding: 0 var(--space-5, 1.25rem);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: relative;
+  gap: var(--space-4, 1rem);
+}
+
+@media (min-width: 1280px) {
+  .shwi-skel-header-inner {
+    padding: 0 var(--space-8, 2rem);
+  }
+}
+
+.shwi-skel-header-nav {
+  display: none;
+  align-items: center;
+  gap: var(--space-5, 1.25rem);
+}
+
+@media (min-width: 768px) {
+  .shwi-skel-header-nav {
+    display: flex;
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+}
+
+.shwi-skel-mobile-nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 40;
+  border-top: 1px solid var(--border-color);
+  background-color: var(--nav-bg);
+  padding: var(--space-2, 0.5rem) var(--space-4, 1rem);
+  padding-bottom: calc(var(--space-2, 0.5rem) + env(safe-area-inset-bottom));
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+
+@media (min-width: 768px) {
+  .shwi-skel-mobile-nav {
+    display: none;
+  }
+}
+
+.shwi-skel-mobile-nav-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  gap: var(--space-2, 0.5rem);
+  max-width: 500px;
+  margin: 0 auto;
+}
+
+.shwi-skel-mobile-nav-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  min-width: 4rem;
+  min-height: 2.75rem;
+}
+
+.shwi-skel-shell-main {
+  max-width: var(--container-max, 1340px);
+  margin: 0 auto;
+  padding: var(--page-top-offset, 5.25rem) var(--space-5, 1.25rem) var(--space-10, 2.5rem);
+}
+
+@media (min-width: 1280px) {
+  .shwi-skel-shell-main {
+    padding-left: var(--space-8, 2rem);
+    padding-right: var(--space-8, 2rem);
+  }
+}
+
+.shwi-skel-shell-main--session {
+  max-width: 980px;
+}
+
+@media (max-width: 767px) {
+  .shwi-skel-shell-main--session {
+    padding: var(--page-top-offset, 5.25rem) 1rem calc(6.5rem + env(safe-area-inset-bottom));
+  }
+}
+
+/* ==========================================================================
+   SHARED GRID & PRIMITIVE LAYOUT HELPERS
+   ========================================================================== */
+.shwi-skel-2col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3, 0.75rem);
+}
+
+.shwi-skel-3col {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3, 0.75rem);
+}
+
+.shwi-skel-4col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2, 0.5rem);
+}
+
+@media (min-width: 520px) {
+  .shwi-skel-4col {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.shwi-skel-7col {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.35rem;
+}
+
+.shwi-skel-pills-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.shwi-skel-ex-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.shwi-skel-ex-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3, 0.75rem);
+  padding: 0.75rem 0.9rem;
+  border-radius: var(--radius-md, 0.75rem);
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-elevated);
+}
+
+.shwi-skel-bar-plot {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.6rem;
+  align-items: end;
+  padding: 0.75rem 0.25rem 0.15rem;
+}
+
+.shwi-skel-bar-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+  height: 100%;
+}
+
+.shwi-skel-bar-track {
+  width: 100%;
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+/* ==========================================================================
+   DASHBOARD SKELETON (EXACT 3fr/2fr & 2fr/1fr SELF-CONTAINED GRIDS)
+   ========================================================================== */
+.shwi-skel-dashboard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5, 1.25rem);
+}
+
+.shwi-skel-dash-header {
+  margin-bottom: var(--space-1, 0.25rem);
+  flex-wrap: wrap;
+}
+
+.shwi-skel-dash-stats {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-5, 1.25rem);
+  align-items: stretch;
+  width: 100%;
+}
+
+@media (min-width: 1024px) {
+  .shwi-skel-dash-stats {
+    grid-template-columns: 3fr 2fr;
+    min-height: 580px;
+    gap: var(--space-6, 1.5rem);
+  }
+}
+
+.shwi-skel-dash-movement {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.shwi-skel-dash-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4, 1rem);
+  height: 100%;
+}
+
+@media (min-width: 640px) and (max-width: 1023px) {
+  .shwi-skel-dash-side {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-4, 1rem);
+  }
+}
+
+.shwi-skel-movement {
+  height: 100%;
+  justify-content: space-between;
+}
+
+.shwi-skel-move-metrics {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-4, 1rem);
+}
+
+@media (min-width: 640px) {
+  .shwi-skel-move-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.shwi-skel-move-box {
+  border-radius: var(--radius-md, 0.75rem);
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-elevated);
+  padding: var(--space-4, 1rem);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-4, 1rem);
+}
+
+.theme-light .shwi-skel-move-box {
+  background-color: var(--bg-depth-1);
+}
+
+.shwi-skel-move-hours {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 0.3rem;
+  align-items: end;
+  height: 2rem;
+}
+
+.shwi-skel-move-hour-col {
+  display: flex;
+  align-items: flex-end;
+  height: 100%;
+}
+
+.shwi-skel-zone-row {
+  display: grid;
+  grid-template-columns: 3.8rem 1fr 2.2rem;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.shwi-skel-gym-box {
+  border-radius: var(--radius-md, 0.75rem);
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-elevated);
+  padding: var(--space-4, 1rem);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3, 0.75rem);
+  flex: 1;
+}
+
+.theme-light .shwi-skel-gym-box {
+  background-color: var(--bg-depth-1);
+}
+
+.shwi-skel-side-card {
+  flex: 1;
+  justify-content: space-between;
+}
+
+.shwi-skel-sleep-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.shwi-skel-macro-mini {
+  border-radius: var(--radius-sm, 0.5rem);
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-elevated);
+  padding: 0.55rem 0.65rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.theme-light .shwi-skel-macro-mini {
+  background-color: var(--bg-depth-1);
+}
+
+.shwi-skel-dash-main {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-6, 1.5rem);
+}
+
+@media (min-width: 1024px) {
+  .shwi-skel-dash-main {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.shwi-skel-dash-charts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6, 1.5rem);
+}
+
+@media (min-width: 1024px) {
+  .shwi-skel-dash-charts {
+    grid-column: span 2 / span 2;
+  }
+}
+
+.shwi-skel-pr-head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+@media (min-width: 768px) {
+  .shwi-skel-pr-head {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+.shwi-skel-weight-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4, 1rem);
+}
+
+@media (min-width: 640px) {
+  .shwi-skel-weight-body {
+    flex-direction: row;
+    align-items: center;
+  }
+}
+
+.shwi-skel-weight-ring-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.65rem;
+  flex-shrink: 0;
+  min-width: 7.5rem;
+}
+
+.shwi-skel-body-card {
+  min-height: 30rem;
+  justify-content: space-between;
+}
+
+.shwi-skel-body-stage {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+}
+
+.shwi-skel-status-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding-top: var(--space-3, 0.75rem);
+  border-top: 1px solid var(--border-color);
+}
+
+/* ==========================================================================
+   WORKOUTS PLANNER SKELETON (EXACT 252px | 4fr LAYOUT)
+   ========================================================================== */
+.shwi-skel-workouts-route {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  width: 100%;
+}
+
+.shwi-skel-workouts-grid {
+  display: grid;
+  grid-template-columns: minmax(252px, 1fr) minmax(0, 4fr);
+  gap: 20px;
+  width: 100%;
+  align-items: start;
+}
+
+@media (max-width: 1080px) {
+  .shwi-skel-workouts-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.shwi-skel-plans-sidebar {
+  padding: 18px;
+  border-radius: 20px;
+}
+
+.shwi-skel-plan-item {
+  padding: var(--space-4, 1rem);
+  border-radius: var(--radius-md, 0.75rem);
+  gap: var(--space-3, 0.75rem);
+  background-color: var(--bg-elevated);
+}
+
+.theme-light .shwi-skel-plan-item {
+  background-color: var(--bg-depth-1);
+}
+
+.shwi-skel-workouts-right {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  min-width: 0;
+}
+
+.shwi-skel-plan-summary {
+  padding: 16px 20px;
+}
+
+.shwi-skel-week-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.shwi-skel-week-nav-row {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.shwi-skel-week-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+@media (max-width: 960px) {
+  .shwi-skel-week-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .shwi-skel-week-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.shwi-skel-week-day {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.85rem 0.75rem;
+  min-height: 7.25rem;
+  border-radius: var(--radius-md, 0.75rem);
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-card);
+}
+
+.shwi-skel-day-detail {
+  min-height: 19rem;
+}
+
+/* ==========================================================================
+   WORKOUT SESSION SKELETON (980px PREVIEW & ACTIVE MODES)
+   ========================================================================== */
+.shwi-skel-session {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5, 1.25rem);
+}
+
+.shwi-skel-session-preview-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3, 0.75rem);
+  padding: 0.9rem 1rem;
+  border-radius: var(--radius-lg, 1rem);
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-card);
+}
+
+@media (min-width: 820px) {
+  .shwi-skel-session-preview-row {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+.shwi-skel-session-steppers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.shwi-skel-set-row {
+  display: grid;
+  grid-template-columns: 2.25rem 1fr 1fr 2.5rem 2.25rem;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+/* ==========================================================================
+   NUTRITION SKELETON (EXACT 1.22fr | 1fr BENTO)
+   ========================================================================== */
+.shwi-skel-nutrition-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5, 1.25rem);
+}
+
+.shwi-skel-nutrition-top {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4, 1rem);
+  padding-bottom: var(--space-2, 0.5rem);
+}
+
+@media (min-width: 960px) {
+  .shwi-skel-nutrition-top {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+  }
+}
+
+.shwi-skel-nutrition-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-5, 1.25rem);
+  align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .shwi-skel-nutrition-grid {
+    grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr);
+    gap: var(--space-6, 1.5rem);
+  }
+}
+
+.shwi-skel-nutrition-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5, 1.25rem);
+  min-width: 0;
+}
+
+/* ==========================================================================
+   PROFILE SKELETON (HERO + 4 TABS + TAB-SPECIFIC BODY)
+   ========================================================================== */
+.shwi-skel-profile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5, 1.25rem);
+}
+
+.shwi-skel-profile-hero-body {
+  padding: 0 var(--space-6, 1.5rem) var(--space-6, 1.5rem);
+  background-color: var(--bg-card-solid);
+}
+
+.shwi-skel-profile-avatar-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5, 1.25rem);
+  margin-top: -52px;
+}
+
+@media (min-width: 768px) {
+  .shwi-skel-profile-avatar-row {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: var(--space-6, 1.5rem);
+  }
+}
+
+.shwi-skel-profile-avatar {
+  border: 4px solid var(--bg-card-solid) !important;
+  box-shadow: var(--card-shadow);
+}
+
+.shwi-skel-profile-user-info {
+  flex: 1;
+  min-width: 0;
+  padding-top: var(--space-1, 0.25rem);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5, 1.25rem);
+}
+
+@media (min-width: 768px) {
+  .shwi-skel-profile-user-info {
+    padding-top: 3.75rem;
+  }
+}
+
+.shwi-skel-profile-name-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4, 1rem);
+}
+
+@media (min-width: 640px) {
+  .shwi-skel-profile-name-row {
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: space-between;
+  }
+}
+
+.shwi-skel-profile-hero-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3, 0.75rem);
+  border-top: 1px solid var(--border-color);
+  padding-top: var(--space-4, 1rem);
+}
+
+.shwi-skel-profile-stat-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 3rem;
+}
+
+.shwi-skel-profile-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.shwi-skel-profile-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-5, 1.25rem);
+}
+
+@media (min-width: 1024px) {
+  .shwi-skel-profile-grid {
+    grid-template-columns: 1.35fr 1fr;
+  }
+}
+
+.shwi-skel-metrics-4grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3, 0.75rem);
+}
+
+@media (min-width: 768px) {
+  .shwi-skel-metrics-4grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.shwi-skel-settings-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-5, 1.25rem);
+}
+
+@media (min-width: 900px) {
+  .shwi-skel-settings-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ==========================================================================
+   PUBLIC HOME LANDING SKELETON (ELEVATED HERO STAGE + EDITORIAL GRID)
+   ========================================================================== */
+.shwi-skel-home-wrapper {
+  padding-bottom: 0;
+}
+
+.shwi-skel-home-main {
+  padding-top: var(--header-height, 4rem);
+}
+
+.shwi-skel-home-hero-section {
+  width: 100%;
+  padding: clamp(0.875rem, 1.8vh, 1.5rem) clamp(0.75rem, 2.2vw, 2.25rem) clamp(1.5rem, 3vh, 2.5rem);
+  display: flex;
+  justify-content: center;
+}
+
+.shwi-skel-home-hero-stage {
+  position: relative;
+  width: 100%;
+  max-width: min(100%, 1520px);
+  min-height: clamp(520px, calc(100svh - var(--header-height, 4rem) - clamp(2rem, 4.5vh, 4rem)), 820px);
+  border-radius: clamp(1.125rem, 1.75vw, 1.75rem);
+  background-color: #0b0c10;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  box-shadow: 0 28px 64px -24px rgba(0, 0, 0, 0.72);
+  display: flex;
+}
+
+.shwi-skel-home-hero-content {
+  width: 100%;
+  max-width: var(--container-max, 1340px);
+  margin: 0 auto;
+  padding: clamp(1.5rem, 3vw, 2.75rem) clamp(1.25rem, 2.6vw, 2.25rem);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: clamp(2rem, 3.6vw, 3.25rem);
+}
+
+.shwi-skel-home-dock {
+  background-color: rgba(16, 17, 21, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: var(--radius-lg, 1rem);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  padding: var(--space-3, 0.75rem);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3, 0.75rem);
+}
+
+@media (min-width: 960px) {
+  .shwi-skel-home-dock {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--space-3, 0.75rem) var(--space-4, 1rem);
+  }
+}
+
+.shwi-skel-home-dock-metrics {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-2, 0.5rem);
+  flex: 1;
+}
+
+@media (min-width: 640px) {
+  .shwi-skel-home-dock-metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-3, 0.75rem);
+  }
+}
+
+.shwi-skel-home-below {
+  width: 100%;
+  max-width: var(--container-max, 1340px);
+  margin: 0 auto;
+  padding: clamp(1.5rem, 3vw, 2.5rem) var(--space-5, 1.25rem) var(--space-12, 3rem);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6, 1.5rem);
+}
+
+@media (min-width: 1280px) {
+  .shwi-skel-home-below {
+    padding-left: var(--space-8, 2rem);
+    padding-right: var(--space-8, 2rem);
+  }
+}
+
+.shwi-skel-home-statement {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-3, 0.75rem);
+}
+
+@media (min-width: 900px) {
+  .shwi-skel-home-statement {
+    grid-template-columns: 15rem minmax(0, 1fr);
+    gap: var(--space-8, 2rem);
+    align-items: baseline;
+  }
+}
+
+.shwi-skel-home-bento {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-6, 1.5rem);
+}
+
+@media (min-width: 1024px) {
+  .shwi-skel-home-bento {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+}
+
+/* ==========================================================================
+   SPLIT-SCREEN AUTH SKELETON (LOGIN / REGISTER / FORGOT / RESET)
+   ========================================================================== */
+.shwi-skel-auth-split {
+  width: 100%;
+  min-height: 100vh;
+  background-color: #0a0a0c;
+  display: flex;
+  position: relative;
+}
+
+.shwi-skel-auth-left {
+  display: none;
+  flex-direction: column;
+  padding: 3rem;
+  background-color: #131418;
+  border-right: 1px solid #262730;
+}
+
+@media (min-width: 1024px) {
+  .shwi-skel-auth-left {
+    display: flex;
+    width: 50%;
+  }
+}
+
+@media (min-width: 1280px) {
+  .shwi-skel-auth-left {
+    width: 60%;
+  }
+}
+
+.shwi-skel-auth-right {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+  position: relative;
+}
+
+@media (min-width: 640px) {
+  .shwi-skel-auth-right {
+    padding: 3rem;
+  }
+}
+
+.shwi-skel-auth-lang {
+  position: absolute;
+  top: 24px;
+  right: 24px;
+}
+
+.shwi-skel-auth-form {
+  width: 100%;
+  max-width: 28rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.shwi-skel-auth-mobile-brand {
+  display: flex;
+}
+
+@media (min-width: 1024px) {
+  .shwi-skel-auth-mobile-brand {
+    display: none;
+  }
+}

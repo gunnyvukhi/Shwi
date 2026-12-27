@@ -6,6 +6,7 @@ import {
     X,
     ChevronDown,
     Check,
+    AlertCircle,
 } from 'lucide-react';
 import {
     LineChart,
@@ -18,25 +19,39 @@ import {
     ResponsiveContainer,
 } from 'recharts';
 import { useLanguage } from '../../../context/LanguageContext';
-import { useAuthStore } from '../../../store/useAuthStore';
-import theme from '../../../config/theme';
+import { bumpUserMutationEpoch, getUserMutationEpoch, useAuthStore } from '../../../store/useAuthStore';
+import { useNutritionStore } from '../../../store/useNutritionStore';
+import { isOfflineOrNetworkError } from '../../../services/apiClient';
+import { enqueueOfflineMutation } from '../../../services/offlineMutationQueue';
 import { userService } from '../../../services/userService';
 import DatePicker from '../../../utils/DatePicker';
-import { parseKg } from '../../../utils/weightUtils';
+import { getTodayIso } from '../../../utils/dateUtils';
+import { computeBmiValue, computeMovementSummaryLive, parseKg, upsertMonthlyWeightHistory } from '../../../utils/bodyMetricsCalculator';
+import { computeProfileMacroTargets } from '../../../utils/nutritionEstimator';
+import { useWorkoutStore } from '../../../store/useWorkoutStore';
 import './WeightCard.css';
 
+interface WeightTargetLabelProps {
+    viewBox?: { x: number; y: number; width: number };
+}
+
+/**
+ * Thẻ theo dõi tiến độ cân nặng gồm biểu đồ lịch sử, vòng tròn tiến độ và hộp thoại chỉnh sửa cân nặng/mục tiêu.
+ * - Input: Không có (đọc và cập nhật dữ liệu người dùng từ store).
+ * - Output: Giao diện thẻ tiến độ cân nặng kèm hộp thoại cập nhật cân nặng và mục tiêu.
+ */
 export default function WeightCard() {
     const { t } = useLanguage();
-    const user = useAuthStore((state: any) => state.user);
-    const updateUser = useAuthStore((state: any) => state.updateUser);
+    const user = useAuthStore((state) => state.user);
+    const updateUser = useAuthStore((state) => state.updateUser);
 
     const targetWeight = user?.profile?.targetWeight || 0;
     const currentWeight = user?.metrics?.weight || 0;
 
     const [modalOpen, setModalOpen] = useState(false);
 
-    // Form data states
-    const todayStr = new Date().toISOString().split('T')[0];
+    // Các state lưu dữ liệu biểu mẫu
+    const todayStr = getTodayIso();
     const [weightText, setWeightText] = useState<string>('');
     const [weightDate, setWeightDate] = useState<string>(todayStr);
     const [targetText, setTargetText] = useState<string>('');
@@ -47,11 +62,12 @@ export default function WeightCard() {
         return currentWeight > 0 && targetWeight > currentWeight ? 1 : 0;
     });
 
-    // Form states
+    // State thông báo lỗi nhập liệu và lỗi đồng bộ nền
     const [weightError, setWeightError] = useState<string>('');
     const [targetError, setTargetError] = useState<string>('');
+    const [syncError, setSyncError] = useState<string | null>(null);
 
-    // Refs & Custom Dropdown State
+    // Ref và state đóng/mở danh sách chọn loại mục tiêu
     const goalDropdownRef = useRef<HTMLDivElement>(null);
     const [goalDropdownOpen, setGoalDropdownOpen] = useState(false);
 
@@ -72,16 +88,7 @@ export default function WeightCard() {
         setGoalDropdownOpen(false);
     };
 
-    useEffect(() => {
-        if (user?.profile?.targetWeight) {
-            setTargetText(String(user.profile.targetWeight));
-        }
-        if (user?.profile?.fitnessGoal !== undefined && user?.profile?.fitnessGoal !== null) {
-            setFitnessGoal(Number(user.profile.fitnessGoal));
-        }
-    }, [user?.profile?.targetWeight, user?.profile?.fitnessGoal]);
-
-    // Circle progress
+    // Tính toán tiến độ hiển thị trên vòng tròn
     const radius = 45;
     const circumference = 2 * Math.PI * radius;
 
@@ -93,6 +100,11 @@ export default function WeightCard() {
 
     const dashOffset = circumference * (1 - progress);
 
+    /**
+     * Mở hộp thoại cập nhật và nạp sẵn cân nặng, ngày ghi nhận và mục tiêu hiện tại vào biểu mẫu.
+     * - Input: Không có.
+     * - Output: Không trả về (khởi tạo lại các state biểu mẫu và mở hộp thoại).
+     */
     const handleOpen = () => {
         setWeightText(currentWeight ? String(currentWeight) : '');
         setWeightDate(todayStr);
@@ -105,6 +117,11 @@ export default function WeightCard() {
         setModalOpen(true);
     };
 
+    /**
+     * Kiểm tra và chuẩn hóa giá trị cân nặng hiện tại khi ô nhập rời tiêu điểm.
+     * - Input: Không có.
+     * - Output: Không trả về (hiển thị lỗi hoặc định dạng lại chuỗi cân nặng).
+     */
     const handleBlurWeight = () => {
         if (!weightText.trim()) return;
         const n = parseKg(weightText, 20, 300);
@@ -112,6 +129,11 @@ export default function WeightCard() {
         else { setWeightError(''); setWeightText(String(n)); }
     };
 
+    /**
+     * Kiểm tra và chuẩn hóa giá trị cân nặng mục tiêu khi ô nhập rời tiêu điểm.
+     * - Input: Không có.
+     * - Output: Không trả về (hiển thị lỗi hoặc định dạng lại chuỗi mục tiêu).
+     */
     const handleBlurTarget = () => {
         if (!targetText.trim()) return;
         const n = parseKg(targetText, 20, 300);
@@ -119,6 +141,11 @@ export default function WeightCard() {
         else { setTargetError(''); setTargetText(String(n)); }
     };
 
+    /**
+     * Kiểm tra dữ liệu biểu mẫu, cập nhật ngay giao diện rồi gửi yêu cầu lưu cân nặng và mục tiêu về máy chủ.
+     * - Input: Không có (lấy giá trị từ các state của biểu mẫu).
+     * - Output: Không trả về (cập nhật store, đóng hộp thoại và đồng bộ ngầm với máy chủ).
+     */
     const handleSave = () => {
         let hasError = false;
 
@@ -146,7 +173,7 @@ export default function WeightCard() {
 
         if (hasError) return;
 
-        // Chỉ call API target nếu mục tiêu thực sự có sự thay đổi
+        // Chỉ gọi API cập nhật mục tiêu nếu mục tiêu thực sự thay đổi
         const currentStoredGoal = (user?.profile?.fitnessGoal !== undefined && user?.profile?.fitnessGoal !== null)
             ? Number(user.profile.fitnessGoal)
             : (currentWeight > 0 && targetWeight > currentWeight ? 1 : 0);
@@ -155,7 +182,7 @@ export default function WeightCard() {
         const goalTypeChanged = fitnessGoal !== currentStoredGoal;
         const targetChanged = goalWeightChanged || goalTypeChanged;
 
-        // Chỉ call API body condition nếu cân nặng hoặc ngày ghi nhận thực sự có sự thay đổi so với ban đầu
+        // Chỉ gọi API cập nhật chỉ số cơ thể nếu cân nặng hoặc ngày ghi nhận thay đổi so với ban đầu
         const weightValChanged = parsedWeight !== null && parsedWeight !== currentWeight;
         const dateChanged = weightDate !== todayStr;
         const shouldSaveWeight = (weightValChanged || dateChanged) && parsedWeight !== null;
@@ -165,7 +192,12 @@ export default function WeightCard() {
             return;
         }
 
-        // ── 1. Optimistic UI: Cập nhật ngay lập tức dữ liệu trên front-end ──
+        // ── 1. Cập nhật ngay lập tức dữ liệu mới trên giao diện & lưu storage ──
+        setSyncError(null);
+        const snapshotUser = user;
+        const snapshotTargets = useNutritionStore.getState().targets;
+        const epochAtSave = bumpUserMutationEpoch();
+
         if (user) {
             let optimisticUser = { ...user };
 
@@ -191,50 +223,60 @@ export default function WeightCard() {
                 if (isLatestOrToday) {
                     updatedMetrics.weight = parsedWeight;
                     updatedMetrics.date = selectedDate;
+                    const recomputedBmi = computeBmiValue(parsedWeight, updatedMetrics.height);
+                    if (recomputedBmi !== null) {
+                        updatedMetrics.bmi = recomputedBmi;
+                    }
                 }
 
                 // Cập nhật điểm dữ liệu tháng tương ứng trong weightHistory cho biểu đồ
-                const parts = selectedDate.split('-');
-                const updatedHistory = Array.isArray(optimisticUser.weightHistory)
-                    ? [...optimisticUser.weightHistory]
-                    : [];
+                const updatedHistory = upsertMonthlyWeightHistory(
+                    optimisticUser.weightHistory,
+                    selectedDate,
+                    parsedWeight
+                );
 
-                if (parts.length >= 2) {
-                    const y = parts[0];
-                    const m = parts[1];
-                    const mPadded = m.padStart(2, '0');
-                    const yShort = y.slice(-2);
-                    const mKey = `${mPadded}/${yShort}`;
-                    const existingIdx = updatedHistory.findIndex((item: any) => item.month === mKey);
-                    if (existingIdx >= 0) {
-                        updatedHistory[existingIdx] = {
-                            ...updatedHistory[existingIdx],
-                            weight: parsedWeight,
-                        };
-                    } else {
-                        updatedHistory.push({
-                            month: mKey,
-                            weight: parsedWeight,
-                        });
-                    }
+                let nextMovement = optimisticUser.movement;
+                if (isLatestOrToday) {
+                    const completedLogs = useWorkoutStore.getState().completedWorkouts || [];
+                    const todayLogs = completedLogs.filter(
+                        (l) => (l.workoutDate || l.createdAt || '').slice(0, 10) === todayStr
+                    );
+                    nextMovement = computeMovementSummaryLive({
+                        weightKg: parsedWeight,
+                        age: optimisticUser.profile?.age,
+                        stepsBreakdown: optimisticUser.steps,
+                        todayCompletedLogs: todayLogs,
+                    });
                 }
 
                 optimisticUser = {
                     ...optimisticUser,
                     metrics: updatedMetrics,
                     weightHistory: updatedHistory,
+                    movement: nextMovement,
                 };
             }
 
-            // Ghi nhận ngay vào Store & SessionStorage
+            const recomputedTargets = computeProfileMacroTargets(optimisticUser);
+            optimisticUser = {
+                ...optimisticUser,
+                nutrition: {
+                    ...optimisticUser.nutrition,
+                    targets: recomputedTargets,
+                },
+            };
+
+            // Lưu ngay dữ liệu mới vào store và sessionStorage
             updateUser(optimisticUser);
+            useNutritionStore.getState().syncTargetsLocally(recomputedTargets);
         }
 
         // Đóng modal lập tức, không để người dùng phải chờ đợi
         closeModal();
 
-        // ── 2. Gửi request ngầm về back-end (Silent Background Request) ──
-        const promises: Promise<any>[] = [];
+        // ── 2. Gửi yêu cầu đồng bộ ngầm về máy chủ và hoàn tác nếu lỗi ──
+        const promises: Promise<unknown>[] = [];
         if (shouldSaveWeight && parsedWeight !== null) {
             promises.push(
                 userService.updateBodyCondition({
@@ -254,32 +296,66 @@ export default function WeightCard() {
             }
 
             if (Object.keys(targetPayload).length > 0) {
-                promises.push(
-                    userService.updateTarget(targetPayload)
-                );
+                promises.push(userService.updateTarget(targetPayload));
             }
         }
 
         if (promises.length > 0) {
             Promise.all(promises)
                 .then(async () => {
-                    try {
-                        const freshUser = await userService.getMe();
-                        updateUser(freshUser);
-                    } catch {
-                        // Giữ nguyên dữ liệu front-end nếu fetch lại ngầm gặp sự cố mạng
+                    if (getUserMutationEpoch() !== epochAtSave) return;
+                    const freshUser = await useAuthStore.getState().refreshUserSilent();
+                    if (freshUser?.nutrition?.targets && getUserMutationEpoch() === epochAtSave) {
+                        useNutritionStore.getState().syncTargetsLocally(freshUser.nutrition.targets);
                     }
                 })
                 .catch((err) => {
-                    console.error('Failed to sync weight/target in background:', err);
+                    if (isOfflineOrNetworkError(err)) {
+                        if (shouldSaveWeight && parsedWeight !== null) {
+                            const dateKey = weightDate || todayStr;
+                            enqueueOfflineMutation({
+                                kind: 'profile.updateBodyCondition',
+                                payload: { weight: parsedWeight, date: dateKey },
+                                coalesceKey: `profile.body:${dateKey}`,
+                            });
+                        }
+                        if (targetChanged) {
+                            const targetPayload: { targetWeight?: number; fitnessGoal?: number } = {};
+                            if (goalWeightChanged && parsedGoalWeight !== null) {
+                                targetPayload.targetWeight = parsedGoalWeight;
+                            }
+                            if (goalTypeChanged) {
+                                targetPayload.fitnessGoal = fitnessGoal;
+                            }
+                            if (Object.keys(targetPayload).length > 0) {
+                                enqueueOfflineMutation({
+                                    kind: 'profile.updateTarget',
+                                    payload: targetPayload,
+                                    coalesceKey: 'profile.target',
+                                });
+                            }
+                        }
+                        return;
+                    }
+                    if (snapshotUser && getUserMutationEpoch() === epochAtSave) {
+                        updateUser(snapshotUser);
+                        if (snapshotTargets) {
+                            useNutritionStore.getState().syncTargetsLocally(snapshotTargets);
+                        } else {
+                            useNutritionStore
+                                .getState()
+                                .syncTargetsLocally(computeProfileMacroTargets(snapshotUser));
+                        }
+                    }
+                    setSyncError(t('dashboard.weightSyncError'));
                 });
         }
     };
 
-    // Y-Axis domain encompassing both weight history and target weight with padding
+    // Khoảng giá trị trục Y bao gồm cả lịch sử cân nặng và cân nặng mục tiêu kèm khoảng đệm
     const yDomain = (() => {
         const weights: number[] = (user?.weightHistory || [])
-            .map((item: any) => Number(item?.weight))
+            .map((item) => Number(item?.weight))
             .filter((w: number) => !isNaN(w) && w > 0);
 
         if (currentWeight > 0) weights.push(currentWeight);
@@ -294,7 +370,12 @@ export default function WeightCard() {
         return [Math.max(0, Math.floor(min - padding)), Math.ceil(max + padding)];
     })();
 
-    const renderTargetLabel = (props: any) => {
+    /**
+     * Vẽ nhãn cân nặng mục tiêu phía trên đường tham chiếu trên biểu đồ.
+     * - Input: props chứa viewBox (tọa độ và kích thước vùng vẽ từ Recharts).
+     * - Output: Phần tử SVG hiển thị nhãn mục tiêu kèm viền nền hoặc null nếu thiếu tọa độ.
+     */
+    const renderTargetLabel = (props: WeightTargetLabelProps) => {
         const { viewBox } = props;
         if (!viewBox || typeof viewBox.y !== 'number') return null;
         const { x, y, width } = viewBox;
@@ -304,7 +385,7 @@ export default function WeightCard() {
 
         return (
             <g>
-                {/* Background halo to prevent dashed line from cutting through text */}
+                {/* Viền nền trùng màu thẻ để đường nét đứt không cắt ngang chữ */}
                 <text
                     x={posX}
                     y={posY}
@@ -322,7 +403,7 @@ export default function WeightCard() {
                 <text
                     x={posX}
                     y={posY}
-                    fill="var(--accent-emerald)"
+                    fill="var(--text-muted)"
                     textAnchor="end"
                     fontSize={11}
                     fontWeight={700}
@@ -335,7 +416,7 @@ export default function WeightCard() {
 
     return (
         <>
-            {/* ── Card ── */}
+            {/* ── Thẻ hiển thị tiến độ cân nặng ── */}
             <div className="card-panel">
                 <div className="card-header wc-card-header">
                     <div>
@@ -345,7 +426,7 @@ export default function WeightCard() {
                         </h2>
                         <div
                             className="goal-status"
-                            style={{ color: loseWeight ? 'var(--accent-emerald)' : 'var(--accent-indigo)' }}
+                            style={{ color: 'var(--text-muted)' }}
                         >
                             {loseWeight
                                 ? <TrendingDown size={15} aria-hidden="true" />
@@ -355,6 +436,7 @@ export default function WeightCard() {
                     </div>
 
                     <button
+                        type="button"
                         className="btn-secondary wc-update-trigger-btn"
                         onClick={handleOpen}
                         aria-label={t('dashboard.adjust')}
@@ -364,8 +446,15 @@ export default function WeightCard() {
                     </button>
                 </div>
 
+                {syncError && (
+                    <div className="wc-sync-error-banner" role="alert">
+                        <AlertCircle size={15} aria-hidden="true" />
+                        <span>{syncError}</span>
+                    </div>
+                )}
+
                 <div className="weight-layout">
-                    {/* Line Chart */}
+                    {/* Biểu đồ đường lịch sử cân nặng */}
                     <div className="weight-chart-wrapper">
                         <ResponsiveContainer width="100%" height="100%" minHeight={200}>
                             <LineChart data={user?.weightHistory} margin={{ top: 18, right: 16, left: -20, bottom: 4 }}>
@@ -379,14 +468,14 @@ export default function WeightCard() {
                                         borderRadius: '10px',
                                         color: 'var(--text-main)',
                                         fontSize: '0.8rem',
-                                        boxShadow: '0 4px 20px rgba(0,0,0,0.15)',
+                                        boxShadow: 'var(--popover-shadow, 0 4px 20px rgba(0,0,0,0.15))',
                                     }}
                                     cursor={{ stroke: 'var(--primary)', strokeWidth: 1, strokeDasharray: '4 4' }}
                                 />
                                 {targetWeight > 0 && (
                                     <ReferenceLine
                                         y={targetWeight}
-                                        stroke="var(--accent-emerald)"
+                                        stroke="var(--text-muted)"
                                         strokeDasharray="5 4"
                                         strokeWidth={1.5}
                                         label={renderTargetLabel}
@@ -395,17 +484,17 @@ export default function WeightCard() {
                                 <Line
                                     type="monotone"
                                     dataKey="weight"
-                                    stroke={theme.accents.rose}
+                                    stroke="var(--primary)"
                                     strokeWidth={2.5}
-                                    dot={{ fill: 'var(--bg-card-solid)', stroke: theme.accents.rose, strokeWidth: 2, r: 3.5 }}
-                                    activeDot={{ r: 6, fill: theme.accents.rose, stroke: 'var(--bg-card-solid)', strokeWidth: 2 }}
+                                    dot={{ fill: 'var(--bg-card-solid)', stroke: 'var(--primary)', strokeWidth: 2, r: 3.5 }}
+                                    activeDot={{ r: 6, fill: 'var(--primary)', stroke: 'var(--bg-card-solid)', strokeWidth: 2 }}
                                     connectNulls
                                 />
                             </LineChart>
                         </ResponsiveContainer>
                     </div>
 
-                    {/* Circle Progress Widget */}
+                    {/* Vòng tròn hiển thị cân nặng hiện tại và tiến độ */}
                     <div className="circle-widget" aria-label={`${currentWeight} kg current weight`}>
                         <svg viewBox="0 0 100 100" className="circle-svg">
                             <circle cx="50" cy="50" r="45" className="circle-bg" />
@@ -424,7 +513,7 @@ export default function WeightCard() {
                 </div>
             </div>
 
-            {/* ── Weight Management Modal (Single Form) ── */}
+            {/* ── Hộp thoại quản lý cân nặng và mục tiêu ── */}
             {modalOpen && (
                 <div
                     className="wc-modal-backdrop"
@@ -437,7 +526,7 @@ export default function WeightCard() {
                         aria-modal="true"
                         aria-labelledby="weight-modal-title"
                     >
-                        {/* ── Header ── */}
+                        {/* ── Phần đầu hộp thoại ── */}
                         <div className="wc-modal-header">
                             <div className="wc-modal-header-info">
                                 <h3 className="wc-modal-title" id="weight-modal-title">
@@ -448,6 +537,7 @@ export default function WeightCard() {
                                 </p>
                             </div>
                             <button
+                                type="button"
                                 className="wc-modal-close"
                                 onClick={closeModal}
                                 aria-label={t('dashboard.cancel')}
@@ -456,11 +546,11 @@ export default function WeightCard() {
                             </button>
                         </div>
 
-                        {/* ── Body ── */}
+                        {/* ── Nội dung hộp thoại ── */}
                         <div className="wc-modal-body">
-                            {/* Table Layout: Col 1 = Weights (Current & Target), Col 2 = Date & Goal */}
+                            {/* Bố cục dạng bảng: Cột 1 là cân nặng (hiện tại & mục tiêu), Cột 2 là ngày & loại mục tiêu */}
                             <div className="wc-table-card">
-                                {/* Table Row 1: Cân nặng hiện tại & Ngày ghi nhận */}
+                                {/* Hàng 1: Cân nặng hiện tại và ngày ghi nhận */}
                                 <div className="wc-table-row">
                                     <div className="wc-field-col">
                                         <label className="wc-field-label" htmlFor="wc-weight-val">
@@ -502,7 +592,7 @@ export default function WeightCard() {
 
                                 <div className="wc-table-divider" />
 
-                                {/* Table Row 2: Mục tiêu cân nặng & Loại mục tiêu */}
+                                {/* Hàng 2: Cân nặng mục tiêu và loại mục tiêu */}
                                 <div className="wc-table-row">
                                     <div className="wc-field-col">
                                         <label className="wc-field-label" htmlFor="wc-target-val">
@@ -608,8 +698,9 @@ export default function WeightCard() {
                                     </div>
                                 </div>
                             </div>
-                            {/* Single Save Button */}
+                            {/* Nút lưu thay đổi */}
                             <button
+                                type="button"
                                 className="wc-btn wc-btn--primary"
                                 onClick={handleSave}
                                 disabled={

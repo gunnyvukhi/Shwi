@@ -14,6 +14,11 @@ type TitleProps = React.HTMLAttributes<HTMLHeadingElement> & {
 	mb?: string;
 };
 
+/**
+ * Hiển thị tiêu đề lớn dạng `<h1>` hỗ trợ một đoạn chữ hoặc nhiều dòng với màu sắc và kích thước tùy chỉnh.
+ * - Input: props chính gồm `content`, `multiLine`, kiểu chữ (`fontSize`, `lineHeight`, `tcolor`), khoảng cách lề và `ref` tới thẻ `<h1>`.
+ * - Output: Thẻ tiêu đề `<h1>` với kiểu chữ hiển thị nổi bật.
+ */
 const Title = forwardRef<HTMLHeadingElement, TitleProps>(function Title(
 	{ style, fontSize, lineHeight, tcolor, ml, mr, mt, mb, content, multiLine = [] },
 	ref,

@@ -4,11 +4,16 @@ import './FloatingWorkoutResumeBox.css';
 import { getThemeStyles } from '../../../../config/theme';
 import { useLanguage } from '../../../../context/LanguageContext';
 import { PATHS } from '../../../../routes/paths';
-import { formatDurationClock } from '../../../../services/workoutService';
+import { formatDurationClock } from '../../../../utils/timeUtils';
 import { useThemeStore } from '../../../../store/useThemeStore';
 import { useWorkoutSessionStore } from '../../../../store/useWorkoutSessionStore';
 import { ArrowRight, Timer } from 'lucide-react';
 
+/**
+ * Hộp nổi hiển thị buổi tập đang diễn ra khi người dùng chuyển sang trang khác, cho phép quay lại nhanh.
+ * - Input: Không có (lấy state buổi tập và giao diện từ store).
+ * - Output: Giao diện hộp nổi kèm thời gian đã tập, số set hoàn thành và nút tiếp tục buổi tập, hoặc null khi ẩn.
+ */
 export function FloatingWorkoutResumeBox() {
     const session = useWorkoutSessionStore((state) => state.session);
     const isDarkTheme = useThemeStore((state) => state.isDarkTheme);
@@ -19,17 +24,22 @@ export function FloatingWorkoutResumeBox() {
 
     const shouldShow = Boolean(
         session &&
-        session.phase !== 'completed' &&
+        session.phase === 'active' &&
         location.pathname !== PATHS.WORKOUT_SESSION
     );
 
     useEffect(() => {
         if (!shouldShow) return;
-        setNowMs(Date.now());
+        const rafId = window.requestAnimationFrame(() => {
+            setNowMs(Date.now());
+        });
         const intervalId = window.setInterval(() => {
             setNowMs(Date.now());
         }, 1000);
-        return () => window.clearInterval(intervalId);
+        return () => {
+            window.cancelAnimationFrame(rafId);
+            window.clearInterval(intervalId);
+        };
     }, [shouldShow, session?.sessionId]);
 
     if (!shouldShow || !session) return null;
@@ -39,10 +49,9 @@ export function FloatingWorkoutResumeBox() {
         (sum, ex) => sum + ex.sets.filter((s) => s.completed).length,
         0
     );
-    const elapsedSeconds =
-        session.phase === 'active' && session.startedAt
-            ? Math.max(0, Math.floor((nowMs - session.startedAt) / 1000))
-            : 0;
+    const elapsedSeconds = session.startedAt
+        ? Math.max(0, Math.floor((nowMs - session.startedAt) / 1000))
+        : 0;
     const restRemainingSec =
         session.restTimer.isRunning && session.restTimer.endAt
             ? Math.max(0, Math.ceil((session.restTimer.endAt - nowMs) / 1000))
@@ -56,42 +65,28 @@ export function FloatingWorkoutResumeBox() {
         >
             <div className="floating-resume-top">
                 <div className="floating-resume-info">
-                    <span
-                        className={`floating-status-dot ${session.phase === 'preview' ? 'is-preview' : ''}`}
-                        aria-hidden="true"
-                    />
+                    <span className="floating-status-dot" aria-hidden="true" />
                     <div className="floating-resume-text">
                         <span className="floating-resume-title" title={session.dayTitle}>
                             {session.dayTitle}
                         </span>
                         <div className="floating-resume-meta">
-                            {session.phase === 'preview' ? (
-                                <span>
-                                    {t('workout.floatingPreviewStatus')} ·{' '}
-                                    {t('workout.exercisesCount', {
-                                        val: session.exercises.length
-                                    })}
-                                </span>
-                            ) : (
-                                <>
-                                    <span>{formatDurationClock(elapsedSeconds)}</span>
-                                    <span>·</span>
+                            <span>{formatDurationClock(elapsedSeconds)}</span>
+                            <span>·</span>
+                            <span>
+                                {t('workout.sessionSetsCount', {
+                                    done: doneSets,
+                                    total: totalSets
+                                })}
+                            </span>
+                            {restRemainingSec > 0 && (
+                                <span className="floating-rest-pill">
+                                    <Timer size={11} aria-hidden="true" />
                                     <span>
-                                        {t('workout.sessionSetsCount', {
-                                            done: doneSets,
-                                            total: totalSets
-                                        })}
+                                        {t('workout.floatingRestingPrefix')}{' '}
+                                        {formatDurationClock(restRemainingSec)}
                                     </span>
-                                    {restRemainingSec > 0 && (
-                                        <span className="floating-rest-pill">
-                                            <Timer size={11} aria-hidden="true" />
-                                            <span>
-                                                {t('workout.floatingRestingPrefix')}{' '}
-                                                {formatDurationClock(restRemainingSec)}
-                                            </span>
-                                        </span>
-                                    )}
-                                </>
+                                </span>
                             )}
                         </div>
                     </div>

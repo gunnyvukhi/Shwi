@@ -23,6 +23,20 @@
     flex-shrink: 0;
 }
 
+.wc-sync-error-banner {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.55rem 0.8rem;
+    margin-bottom: 0.85rem;
+    border-radius: var(--radius-sm, 0.5rem);
+    background-color: var(--accent-rose-bg);
+    border: 1px solid var(--accent-rose-border);
+    color: var(--accent-rose);
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
 .weight-layout {
     display: flex;
     flex-direction: column;
@@ -115,7 +129,7 @@
     stroke-width: 8;
     stroke-linecap: round;
     transition: stroke-dashoffset 1s ease-out;
-    filter: drop-shadow(0 0 6px var(--accent-glow));
+    filter: none;
 }
 
 .circle-content {
@@ -153,7 +167,7 @@
     position: fixed;
     inset: 0;
     z-index: 60;
-    background: rgba(0, 0, 0, 0.65);
+    background: var(--modal-backdrop, rgba(0, 0, 0, 0.65));
     -webkit-backdrop-filter: blur(8px);
     backdrop-filter: blur(8px);
     display: flex;
@@ -176,9 +190,7 @@
     background: var(--bg-card-solid);
     border: 1px solid var(--border-color);
     border-radius: 1rem;
-    box-shadow:
-        0 24px 60px -12px rgba(0, 0, 0, 0.55),
-        0 0 0 1px var(--accent-glow);
+    box-shadow: var(--popover-shadow);
     position: relative;
     animation: wc-modal-in 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
@@ -246,9 +258,9 @@
 }
 
 .wc-modal-close:hover {
-    background: var(--border-color);
+    background: var(--bg-hover, var(--border-color));
     color: var(--text-main);
-    border-color: var(--primary);
+    border-color: var(--border-strong);
 }
 
 /* ── Body ─────────────────────────────────────────────────── */
@@ -259,48 +271,6 @@
     gap: 0.85rem;
 }
 
-/* ── Section Block ────────────────────────────────────────── */
-.wc-section-block {
-    display: flex;
-    flex-direction: column;
-    gap: 0.65rem;
-}
-
-.wc-section-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-}
-
-.wc-section-title {
-    display: flex;
-    align-items: center;
-    gap: 0.45rem;
-    font-size: 0.825rem;
-    font-weight: 700;
-    color: var(--text-main);
-}
-
-.wc-section-title svg {
-    color: var(--primary);
-}
-
-/* ── Saved indicator ──────────────────────────────────────── */
-.wc-saved-indicator {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-    font-size: 0.75rem;
-    font-weight: 600;
-    color: #10b981;
-    animation: wc-pop-in 0.25s cubic-bezier(0.34, 1.56, 0.64, 1) both;
-}
-
-@keyframes wc-pop-in {
-    from { opacity: 0; transform: scale(0.85); }
-    to   { opacity: 1; transform: scale(1); }
-}
-
 /* ── Table Layout (2x2 Grid) ──────────────────────────────── */
 .wc-table-card {
     display: flex;
@@ -308,7 +278,7 @@
     gap: 0.55rem;
     padding: 0.85rem 0.95rem;
     border-radius: 0.75rem;
-    background: var(--bg-main);
+    background: var(--bg-elevated, var(--bg-main));
     border: 1px solid var(--border-color);
 }
 
@@ -359,8 +329,8 @@
     height: 2.35rem;
     padding: 0 1.85rem 0 0.75rem;
     border-radius: 0.5rem;
-    border: 1px solid var(--border-color);
-    background: var(--bg-card-solid);
+    border: 1px solid var(--border-strong, var(--border-color));
+    background: var(--bg-input, var(--bg-card-solid));
     color: var(--text-main);
     font-size: 0.9rem;
     font-weight: 600;
@@ -376,8 +346,8 @@
 }
 
 .wc-input--error {
-    border-color: #f43f5e !important;
-    box-shadow: 0 0 0 2px rgba(244, 63, 94, 0.15) !important;
+    border-color: var(--accent-rose, #f43f5e) !important;
+    box-shadow: 0 0 0 2px var(--accent-rose-bg, rgba(244, 63, 94, 0.15)) !important;
 }
 
 .wc-unit {
@@ -404,46 +374,6 @@
     color: var(--text-main);
 }
 
-/* ── Date Input with Edge Icon ───────────────────────────── */
-.wc-input-wrap--date {
-    cursor: pointer;
-}
-
-.wc-input--date {
-    padding: 0 2rem 0 0.65rem;
-    font-size: 0.85rem;
-    font-weight: 500;
-    color-scheme: dark;
-    display: flex;
-    align-items: center;
-    line-height: normal;
-    cursor: pointer;
-}
-
-.theme-light .wc-input--date {
-    color-scheme: light;
-}
-
-.wc-input--date::-webkit-date-and-time-value {
-    text-align: left;
-    margin: 0;
-    line-height: normal;
-}
-
-/* Make native picker indicator transparent & cover the right edge so clicking calendar icon directly opens native picker */
-.wc-input--date::-webkit-calendar-picker-indicator {
-    position: absolute;
-    right: 0;
-    top: 0;
-    width: 2.2rem;
-    height: 100%;
-    margin: 0;
-    padding: 0;
-    opacity: 0;
-    cursor: pointer;
-    z-index: 2;
-}
-
 /* ── Custom Goal Dropdown ─────────────────────────────────── */
 .wc-input-wrap--dropdown {
     position: relative;
@@ -454,8 +384,8 @@
     height: 2.35rem;
     padding: 0 1.85rem 0 0.65rem;
     border-radius: 0.5rem;
-    border: 1px solid var(--border-color);
-    background-color: var(--bg-card-solid);
+    border: 1px solid var(--border-strong, var(--border-color));
+    background-color: var(--bg-input, var(--bg-card-solid));
     color: var(--text-main);
     cursor: pointer;
     display: flex;
@@ -469,7 +399,7 @@
 }
 
 .wc-select-trigger:hover {
-    border-color: #64748b;
+    border-color: var(--border-strong);
 }
 
 .wc-select-trigger:focus,
@@ -495,11 +425,11 @@
 }
 
 .wc-goal-icon--lose {
-    color: var(--accent-indigo);
+    color: var(--text-muted);
 }
 
 .wc-goal-icon--gain {
-    color: var(--accent-emerald);
+    color: var(--text-muted);
 }
 
 .wc-dropdown-chevron {
@@ -522,9 +452,7 @@
     background: var(--bg-card-solid);
     border: 1px solid var(--border-color);
     border-radius: 0.6rem;
-    box-shadow:
-        0 16px 36px -6px rgba(0, 0, 0, 0.55),
-        0 0 0 1px var(--accent-glow);
+    box-shadow: var(--popover-shadow);
     padding: 0.35rem;
     display: flex;
     flex-direction: column;
@@ -555,11 +483,7 @@
 }
 
 .wc-dropdown-item:hover {
-    background: rgba(255, 255, 255, 0.06);
-}
-
-.theme-light .wc-dropdown-item:hover {
-    background: rgba(0, 0, 0, 0.05);
+    background: var(--bg-hover, rgba(255, 255, 255, 0.06));
 }
 
 .wc-dropdown-item--active {
@@ -584,15 +508,15 @@
 }
 
 .wc-goal-badge--lose {
-    background: var(--accent-indigo-bg);
-    color: var(--accent-indigo);
-    border: 1px solid var(--accent-indigo-border);
+    background: var(--bg-elevated);
+    color: var(--text-muted);
+    border: 1px solid var(--border-color);
 }
 
 .wc-goal-badge--gain {
-    background: var(--accent-emerald-bg);
-    color: var(--accent-emerald);
-    border: 1px solid var(--accent-emerald-border);
+    background: var(--bg-elevated);
+    color: var(--text-muted);
+    border: 1px solid var(--border-color);
 }
 
 .wc-dropdown-item-text {
@@ -610,33 +534,9 @@
 .wc-field-error {
     font-size: 0.72rem;
     font-weight: 600;
-    color: #f43f5e;
+    color: var(--accent-rose, #f43f5e);
     line-height: 1.2;
 }
-
-/* ── Goal Chip ────────────────────────────────────────────── */
-.wc-goal-hint {
-    display: flex;
-    align-items: center;
-    gap: 0.45rem;
-    padding: 0.45rem 0.65rem;
-    border-radius: 0.5rem;
-    background: var(--bg-main);
-    border: 1px solid var(--border-color);
-    font-size: 0.75rem;
-    font-weight: 500;
-    color: var(--text-muted);
-}
-
-.wc-goal-dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    flex-shrink: 0;
-}
-
-.wc-goal-dot--up   { background: var(--accent-emerald); }
-.wc-goal-dot--down { background: var(--accent-indigo); }
 
 /* ── Buttons ──────────────────────────────────────────────── */
 .wc-btn {
@@ -675,38 +575,6 @@
 
 .wc-btn--primary:not(:disabled):active {
     transform: translateY(0);
-}
-
-.wc-btn--secondary {
-    background: var(--accent-emerald-bg);
-    color: var(--accent-emerald);
-    border: 1px solid var(--accent-emerald-border);
-}
-
-.wc-btn--secondary:not(:disabled):hover {
-    background: rgba(16, 185, 129, 0.25);
-    transform: translateY(-1px);
-}
-
-.wc-btn--secondary:not(:disabled):active {
-    transform: translateY(0);
-}
-
-/* ── Divider ──────────────────────────────────────────────── */
-.wc-divider {
-    height: 1px;
-    background: var(--border-color);
-    margin: 0.25rem 0;
-}
-
-/* ── Spin ─────────────────────────────────────────────────── */
-.wc-spin {
-    animation: wc-rotate 0.75s linear infinite;
-}
-
-@keyframes wc-rotate {
-    from { transform: rotate(0deg); }
-    to   { transform: rotate(360deg); }
 }
 
 /* ── Tablet & Mobile Modal Responsiveness (Under 640px) ───── */

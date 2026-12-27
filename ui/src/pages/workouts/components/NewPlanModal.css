@@ -2,7 +2,7 @@
     position: fixed;
     inset: 0;
     z-index: 99999;
-    background: rgba(0, 0, 0, 0.75);
+    background: var(--modal-backdrop, rgba(0, 0, 0, 0.75));
     -webkit-backdrop-filter: blur(8px);
     backdrop-filter: blur(8px);
     display: flex;
@@ -27,7 +27,7 @@
     display: flex;
     flex-direction: column;
     font-family: var(--font-body);
-    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.6);
+    box-shadow: var(--popover-shadow, 0 25px 50px -12px rgba(0, 0, 0, 0.6));
     overflow: hidden;
     animation: modal-pop 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
@@ -61,7 +61,9 @@
     width: 40px;
     height: 40px;
     border-radius: 12px;
-    background: rgba(56, 189, 248, 0.15);
+    background: var(--primary-tint, rgba(56, 189, 248, 0.15));
+    border: 1px solid var(--primary-border, rgba(56, 189, 248, 0.3));
+    color: var(--primary);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -93,7 +95,7 @@
 }
 
 .btn-close-modal:hover {
-    background: rgba(255, 255, 255, 0.08);
+    background: var(--bg-hover, rgba(255, 255, 255, 0.08));
     color: var(--text-main, #ffffff);
 }
 
@@ -116,9 +118,9 @@
     gap: 8px;
     padding: 10px 14px;
     border-radius: 10px;
-    background: rgba(244, 63, 94, 0.12);
-    border: 1px solid rgba(244, 63, 94, 0.35);
-    color: #f43f5e;
+    background: var(--accent-rose-bg, rgba(244, 63, 94, 0.12));
+    border: 1px solid var(--accent-rose-border, rgba(244, 63, 94, 0.35));
+    color: var(--accent-rose, #f43f5e);
     font-size: 0.8125rem;
     font-weight: 600;
 }
@@ -146,8 +148,8 @@
 }
 
 .plan-name-input {
-    background: var(--bg-depth-1, rgba(255, 255, 255, 0.04));
-    border: 1px solid var(--border-color, #374151);
+    background: var(--bg-input, var(--bg-depth-1));
+    border: 1px solid var(--border-strong, var(--border-color));
     border-radius: 10px;
     padding: 10px 14px;
     color: var(--text-main, #ffffff);
@@ -177,8 +179,8 @@
     align-items: center;
     gap: 8px;
     padding: 5px 8px;
-    background: var(--bg-depth-1, rgba(255, 255, 255, 0.04));
-    border: 1px solid var(--border-color, #374151);
+    background: var(--bg-elevated, var(--bg-depth-1));
+    border: 1px solid var(--border-strong, var(--border-color));
     border-radius: 10px;
     height: 41px;
 }
@@ -240,7 +242,7 @@
 }
 
 .split-tag-btn.active {
-    background: rgba(56, 189, 248, 0.15);
+    background: var(--primary-tint, rgba(56, 189, 248, 0.15));
     border-color: var(--primary, #38bdf8);
     color: var(--primary, #38bdf8);
 }
@@ -251,8 +253,8 @@
     gap: 8px;
     padding: 6px 10px;
     margin-bottom: 8px;
-    background: var(--bg-card-solid, #18181b);
-    border: 1px solid var(--border-color, #374151);
+    background: var(--bg-input, var(--bg-card-solid));
+    border: 1px solid var(--border-strong, var(--border-color));
     border-radius: 8px;
 }
 
@@ -389,9 +391,9 @@
 }
 
 .btn-toggle-rest.is-rest {
-    background: rgba(16, 185, 129, 0.15);
-    border-color: #10b981;
-    color: #10b981;
+    background: transparent;
+    border-color: var(--accent-emerald, #10b981);
+    color: var(--accent-emerald, #10b981);
 }
 
 .day-exercises-container {
@@ -462,8 +464,8 @@
     align-items: center;
     gap: 4px;
     padding: 3px 6px;
-    background: var(--bg-elevated, rgba(255, 255, 255, 0.04));
-    border: 1px solid var(--border-color, #374151);
+    background: var(--bg-input, var(--bg-elevated));
+    border: 1px solid var(--border-strong, var(--border-color));
     border-radius: 8px;
     transition: border-color var(--transition-fast);
 }
@@ -557,7 +559,7 @@
 }
 
 .btn-del-ex:hover {
-    background: rgba(244, 63, 94, 0.15);
+    background: var(--accent-rose-bg, rgba(244, 63, 94, 0.15));
 }
 
 .btn-open-add-ex {
@@ -566,8 +568,8 @@
     justify-content: center;
     gap: 6px;
     padding: 10px;
-    background: rgba(56, 189, 248, 0.08);
-    border: 1px dashed rgba(56, 189, 248, 0.3);
+    background: var(--primary-tint, rgba(56, 189, 248, 0.08));
+    border: 1px dashed var(--primary-border, rgba(56, 189, 248, 0.3));
     border-radius: 10px;
     color: var(--primary, #38bdf8);
     font-size: 0.85rem;
@@ -577,7 +579,7 @@
 }
 
 .btn-open-add-ex:hover {
-    background: rgba(56, 189, 248, 0.15);
+    background: var(--accent-glow, rgba(56, 189, 248, 0.15));
     border-color: var(--primary, #38bdf8);
 }
 
@@ -624,7 +626,7 @@
 }
 
 .lib-ex-row:hover {
-    background: rgba(56, 189, 248, 0.1);
+    background: var(--primary-tint, rgba(56, 189, 248, 0.1));
 }
 
 .lib-ex-info {
@@ -724,7 +726,7 @@
 }
 
 .btn-modal-danger-action:hover {
-    background: rgba(244, 63, 94, 0.22);
+    background: var(--accent-rose-bg, rgba(244, 63, 94, 0.22));
     border-color: var(--accent-rose);
     transform: translateY(-1px);
 }
@@ -764,8 +766,8 @@
 
 .btn-modal-confirm-delete {
     border: none;
-    background: #e11d48;
-    color: #ffffff;
+    background: var(--accent-rose, #e11d48);
+    color: var(--on-rose, #ffffff);
 }
 
 .btn-modal-confirm-delete:hover {
@@ -787,9 +789,9 @@
     min-height: 2.5rem;
     padding: 9px 18px;
     background: transparent;
-    border: 1px solid var(--border-color);
+    border: 1px solid var(--border-strong, var(--border-color));
     border-radius: 10px;
-    color: var(--text-muted);
+    color: var(--text-main);
     font-size: 0.875rem;
     font-weight: 600;
     cursor: pointer;
@@ -798,6 +800,7 @@
 
 .btn-modal-cancel:hover {
     color: var(--text-main);
+    background: var(--bg-hover, transparent);
     border-color: var(--primary);
 }
 
@@ -840,5 +843,27 @@
     .modal-footer-secondary-actions {
         justify-content: flex-start;
     }
+}
+
+/* Light Mode Surface & Input Contrast Overrides */
+.theme-light .ex-item-card {
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+
+.theme-light .ex-stepper-field {
+    background: var(--bg-elevated);
+    border-color: var(--border-color);
+}
+
+.theme-light .btn-modal-cancel {
+    background: var(--bg-card-solid);
+    border-color: var(--border-strong);
+    color: var(--text-main);
+}
+
+.theme-light .btn-modal-cancel:hover {
+    background: var(--bg-hover);
+    border-color: var(--primary);
+    color: var(--primary);
 }
 

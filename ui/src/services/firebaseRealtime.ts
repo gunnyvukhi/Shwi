@@ -1,13 +1,14 @@
 /**
  * firebaseRealtime.ts
- * Real-time streaming service for Firebase Realtime Database (RTDB).
- * Uses native browser Server-Sent Events (EventSource) for zero-dependency,
- * high-performance, real-time client subscriptions.
- * 
- * Flow:
- * - Client reads directly from Firebase RTDB in real time.
- * - Writes go through the Backend (Flask API).
+ * Dịch vụ nhận dữ liệu thời gian thực từ Firebase Realtime Database (RTDB).
+ * Dùng Server-Sent Events (EventSource) sẵn có trên trình duyệt để theo dõi thay đổi trực tiếp mà không cần thư viện ngoài.
+ *
+ * Luồng hoạt động:
+ * - Phía client đọc trực tiếp từ Firebase RTDB theo thời gian thực.
+ * - Các thao tác ghi dữ liệu đi qua máy chủ (Flask API).
  */
+
+import { parseRealtimeHeartRateEvent } from '../utils/heartRateStreamParser';
 
 const FIREBASE_DB_URL = (
   import.meta.env.VITE_FIREBASE_DATABASE_URL ||
@@ -21,46 +22,35 @@ export interface RealtimeHeartRateData {
 }
 
 /**
- * Subscribe to real-time Heart Rate updates for a given user.
- * Connects directly to Firebase RTDB path: users/{userId}/heart_rate.json
- * 
- * @param userId ID of the user to monitor
- * @param onUpdate Callback invoked whenever new heart rate data is pushed
- * @returns Cleanup function to close the streaming connection
+ * Đăng ký nhận cập nhật nhịp tim theo thời gian thực cho một người dùng.
+ * Kết nối trực tiếp tới đường dẫn Firebase RTDB: users/{userId}/heart_rate.json
+ * - Input: userId (ID người dùng cần theo dõi), onUpdate (hàm gọi lại mỗi khi có dữ liệu nhịp tim mới)
+ * - Output: Hàm dọn dẹp để đóng kết nối theo dõi dữ liệu
  */
+const VALID_USER_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+
 export function subscribeToHeartRate(
   userId: string | number,
   onUpdate: (data: RealtimeHeartRateData | null) => void
 ): () => void {
-  if (!userId) return () => {};
+  const uid = String(userId ?? '').trim();
+  if (!VALID_USER_ID_RE.test(uid)) return () => {};
 
-  const streamUrl = `${FIREBASE_DB_URL}/users/${encodeURIComponent(String(userId))}/heart_rate.json`;
+  const streamUrl = `${FIREBASE_DB_URL}/users/${encodeURIComponent(uid)}/heart_rate.json`;
   let eventSource: EventSource | null = null;
 
   try {
     eventSource = new EventSource(streamUrl);
 
+    /**
+     * Đọc dữ liệu nhịp tim thô từ sự kiện và chuyển cho hàm onUpdate nếu hợp lệ.
+     * - Input: rawPayload (chuỗi JSON thô nhận từ EventSource)
+     * - Output: Không trả về
+     */
     const handlePayload = (rawPayload: string) => {
-      try {
-        const parsed = JSON.parse(rawPayload);
-        if (!parsed) return;
-
-        // Firebase RTDB stream sends { path: "/", data: { bpm: ..., recordedAt: ... } }
-        if (parsed.path === '/' || !parsed.path) {
-          if (parsed.data && typeof parsed.data === 'object' && 'bpm' in parsed.data) {
-            onUpdate({
-              bpm: Number(parsed.data.bpm),
-              recordedAt: parsed.data.recordedAt,
-              updatedAt: parsed.data.updatedAt,
-            });
-          } else if (parsed.data === null) {
-            onUpdate(null);
-          }
-        } else if (parsed.path === '/bpm' && parsed.data !== undefined) {
-          onUpdate({ bpm: Number(parsed.data) });
-        }
-      } catch (err) {
-        console.warn('[Firebase Realtime] Failed to parse heart rate stream event:', err);
+      const result = parseRealtimeHeartRateEvent(rawPayload);
+      if (result.hasValue) {
+        onUpdate(result.data);
       }
     };
 
@@ -77,7 +67,7 @@ export function subscribeToHeartRate(
     };
 
     eventSource.onerror = (err) => {
-      // EventSource automatically retries connections with backoff
+      // EventSource tự động thử kết nối lại với thời gian giãn cách tăng dần
       console.debug('[Firebase Realtime] Heart rate stream reconnecting...', err);
     };
   } catch (err) {
@@ -93,45 +83,33 @@ export function subscribeToHeartRate(
 }
 
 /**
- * Subscribe to real-time Resting Heart Rate updates for a given user.
- * Connects directly to Firebase RTDB path: users/{userId}/resting_heart_rate.json
- * 
- * @param userId ID of the user to monitor
- * @param onUpdate Callback invoked whenever new resting heart rate data is pushed
- * @returns Cleanup function to close the streaming connection
+ * Đăng ký nhận cập nhật nhịp tim lúc nghỉ theo thời gian thực cho một người dùng.
+ * Kết nối trực tiếp tới đường dẫn Firebase RTDB: users/{userId}/resting_heart_rate.json
+ * - Input: userId (ID người dùng cần theo dõi), onUpdate (hàm gọi lại mỗi khi có dữ liệu nhịp tim lúc nghỉ mới)
+ * - Output: Hàm dọn dẹp để đóng kết nối theo dõi dữ liệu
  */
 export function subscribeToRestingHeartRate(
   userId: string | number,
   onUpdate: (data: RealtimeHeartRateData | null) => void
 ): () => void {
-  if (!userId) return () => {};
+  const uid = String(userId ?? '').trim();
+  if (!VALID_USER_ID_RE.test(uid)) return () => {};
 
-  const streamUrl = `${FIREBASE_DB_URL}/users/${encodeURIComponent(String(userId))}/resting_heart_rate.json`;
+  const streamUrl = `${FIREBASE_DB_URL}/users/${encodeURIComponent(uid)}/resting_heart_rate.json`;
   let eventSource: EventSource | null = null;
 
   try {
     eventSource = new EventSource(streamUrl);
 
+    /**
+     * Đọc dữ liệu nhịp tim lúc nghỉ thô từ sự kiện và chuyển cho hàm onUpdate nếu hợp lệ.
+     * - Input: rawPayload (chuỗi JSON thô nhận từ EventSource)
+     * - Output: Không trả về
+     */
     const handlePayload = (rawPayload: string) => {
-      try {
-        const parsed = JSON.parse(rawPayload);
-        if (!parsed) return;
-
-        if (parsed.path === '/' || !parsed.path) {
-          if (parsed.data && typeof parsed.data === 'object' && 'bpm' in parsed.data) {
-            onUpdate({
-              bpm: Number(parsed.data.bpm),
-              recordedAt: parsed.data.recordedAt,
-              updatedAt: parsed.data.updatedAt,
-            });
-          } else if (parsed.data === null) {
-            onUpdate(null);
-          }
-        } else if (parsed.path === '/bpm' && parsed.data !== undefined) {
-          onUpdate({ bpm: Number(parsed.data) });
-        }
-      } catch (err) {
-        console.warn('[Firebase Realtime] Failed to parse resting heart rate stream event:', err);
+      const result = parseRealtimeHeartRateEvent(rawPayload);
+      if (result.hasValue) {
+        onUpdate(result.data);
       }
     };
 

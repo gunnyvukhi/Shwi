@@ -1,5 +1,5 @@
 import './NutritionMiniCard.css';
-import { Utensils, Flame } from 'lucide-react';
+import { Utensils, Flame, ArrowUpRight } from 'lucide-react';
 import { useLanguage } from '../../../context/LanguageContext';
 
 export interface NutritionData {
@@ -16,8 +16,14 @@ export interface NutritionMiniCardProps {
     proteinGoal?: number;
     carbsGoal?: number;
     fatGoal?: number;
+    onOpenNutrition?: () => void;
 }
 
+/**
+ * Thẻ tóm tắt dinh dưỡng hằng ngày gồm lượng calo nạp vào và tiến độ từng nhóm chất (protein, carbs, fat).
+ * - Input: props chính gồm nutrition (dữ liệu calo và macro hiện tại), các mục tiêu dinh dưỡng và className.
+ * - Output: Giao diện thẻ dinh dưỡng với lượng calo còn lại/vượt mức và thanh tiến độ cho từng nhóm chất.
+ */
 export default function NutritionMiniCard({
     className = '',
     nutrition,
@@ -25,18 +31,19 @@ export default function NutritionMiniCard({
     proteinGoal = 160,
     carbsGoal = 250,
     fatGoal = 45,
+    onOpenNutrition,
 }: NutritionMiniCardProps) {
     const { t } = useLanguage();
 
-    // Primary Caloric metrics
-    const currentCal = Math.max(0, nutrition?.calories || 0);
+    // Chỉ số calo chính
+    const currentCal = Math.max(0, Math.round(nutrition?.calories || 0));
     const targetCal = Math.max(1, caloriesGoal);
     const remainingCal = targetCal - currentCal;
 
-    // Macro values
-    const proteinVal = Math.round(nutrition?.protein ?? 142);
-    const carbsVal = Math.round(nutrition?.carbs ?? 210);
-    const fatVal = Math.round(nutrition?.fat ?? 58);
+    // Giá trị các nhóm chất chính
+    const proteinVal = Math.max(0, Math.round(nutrition?.protein ?? 0));
+    const carbsVal = Math.max(0, Math.round(nutrition?.carbs ?? 0));
+    const fatVal = Math.max(0, Math.round(nutrition?.fat ?? 0));
 
     const macros = [
         {
@@ -73,30 +80,43 @@ export default function NutritionMiniCard({
 
     return (
         <div className={`nutrition-card ${className}`}>
-            {/* Header */}
+            {/* Phần đầu thẻ */}
             <div className="nutrition-header">
                 <div className="nutrition-header-main">
                     <div className="nutrition-icon-badge">
-                        <Utensils size={20} className="nutrition-icon-utensils" />
+                        <Utensils size={20} strokeWidth={2.2} className="nutrition-icon-utensils" aria-hidden="true" />
                     </div>
                     <div className="nutrition-title-wrap">
                         <span className="nutrition-title">{t('dashboard.nutritionTitle')}</span>
                     </div>
                 </div>
 
-                {/* Remaining / Surplus Pill placed in Header */}
-                <div className={`nutrition-remaining-pill ${remainingCal < 0 ? 'pill-surplus' : ''}`}>
-                    <Flame size={13} className="nutrition-flame-icon" />
-                    <span>
-                        {remainingCal >= 0
-                            ? t('dashboard.caloriesRemaining', { val: remainingCal.toLocaleString() })
-                            : t('dashboard.caloriesOver', { val: Math.abs(remainingCal).toLocaleString() })
-                        }
-                    </span>
+                <div className="nutrition-header-actions">
+                    {/* Nhãn hiển thị lượng calo còn lại hoặc vượt mức ở phần đầu thẻ */}
+                    <div className={`nutrition-remaining-pill ${remainingCal < 0 ? 'pill-surplus' : ''}`}>
+                        <Flame size={13} className="nutrition-flame-icon" aria-hidden="true" />
+                        <span>
+                            {remainingCal >= 0
+                                ? t('dashboard.caloriesRemaining', { val: remainingCal.toLocaleString() })
+                                : t('dashboard.caloriesOver', { val: Math.abs(remainingCal).toLocaleString() })
+                            }
+                        </span>
+                    </div>
+                    {onOpenNutrition && (
+                        <button
+                            type="button"
+                            className="nutrition-drilldown-btn"
+                            onClick={onOpenNutrition}
+                            aria-label={t('dashboard.openNutritionAria')}
+                            title={t('dashboard.openNutritionAria')}
+                        >
+                            <ArrowUpRight size={15} strokeWidth={2.2} aria-hidden="true" />
+                        </button>
+                    )}
                 </div>
             </div>
 
-            {/* Main Value Row: Calories In + Target Kcal */}
+            {/* Hàng chỉ số chính: lượng calo đã nạp và mục tiêu calo */}
             <div className="nutrition-metric-row">
                 <div className="nutrition-value-group">
                     <span className="nutrition-calories-number">
@@ -109,14 +129,14 @@ export default function NutritionMiniCard({
                 </div>
             </div>
 
-            {/* Macro Cards: Eaten Today vs Still Needed */}
+            {/* Các thẻ nhóm chất: lượng đã nạp hôm nay so với mục tiêu */}
             <div className="nutrition-macro-cards-grid">
                 {macros.map(m => {
                     const isOver = m.remaining < 0;
 
                     return (
                         <div key={m.id} className="nutrition-macro-card">
-                            {/* Card Header: Dot + Label + Goal */}
+                            {/* Phần đầu thẻ nhóm chất: chấm màu, tên nhóm chất và mục tiêu */}
                             <div className="macro-card-header">
                                 <div className="macro-card-title-group">
                                     <span className={`macro-card-dot ${m.dotClass}`} />
@@ -125,13 +145,13 @@ export default function NutritionMiniCard({
                                 <span className="macro-card-goal">/{m.goal}g</span>
                             </div>
 
-                            {/* Consumed Amount */}
+                            {/* Lượng chất đã tiêu thụ */}
                             <div className="macro-card-main">
                                 <span className="macro-card-current">{m.current}</span>
                                 <span className="macro-card-unit">g</span>
                             </div>
 
-                            {/* Progress Bar */}
+                            {/* Thanh tiến độ */}
                             <div className="macro-card-track" aria-hidden="true">
                                 <div
                                     className={`macro-card-bar ${m.barClass} ${isOver ? 'bar-over' : ''}`}
@@ -139,7 +159,7 @@ export default function NutritionMiniCard({
                                 />
                             </div>
 
-                            {/* Remaining or Over Status */}
+                            {/* Trạng thái còn thiếu hoặc đã vượt mức */}
                             <div className="macro-card-footer">
                                 <span className={`macro-card-remaining ${isOver ? 'text-over' : 'text-left'}`}>
                                     {isOver

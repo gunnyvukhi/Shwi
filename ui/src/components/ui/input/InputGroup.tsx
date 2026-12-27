@@ -11,6 +11,11 @@ interface InputGroupProps {
   onChange: (value: string) => void;
 }
 
+/**
+ * Nhóm ô nhập liệu tiêu chuẩn gồm nhãn tiêu đề và thẻ `<input>`.
+ * - Input: props chính gồm `id`, `label`, `type`, `placeholder`, `value` và `onChange`.
+ * - Output: Khối ô nhập liệu hoàn chỉnh theo giao diện ứng dụng.
+ */
 const InputGroup: React.FC<InputGroupProps> = ({
   id = 'email',
   label = 'Email address',

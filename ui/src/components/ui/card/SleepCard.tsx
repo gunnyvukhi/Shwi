@@ -20,25 +20,27 @@ export interface SleepCardProps {
     className?: string;
 }
 
+/**
+ * Thẻ hiển thị tổng thời lượng giấc ngủ, hiệu suất ngủ và tỷ lệ các giai đoạn giấc ngủ.
+ * - Input: props chính gồm sleep (dữ liệu giấc ngủ trong ngày) và className (tùy chọn).
+ * - Output: Giao diện thẻ giấc ngủ kèm đánh giá chất lượng, thanh tỷ lệ và chi tiết từng giai đoạn.
+ */
 export default function SleepCard({
     sleep,
     className = ''
 }: SleepCardProps) {
     const { t } = useLanguage();
 
-    // Duration display
+    // Chuỗi hiển thị thời lượng ngủ
     const durationDisplay = sleep?.durationDisplay || '--h --m';
 
-    // Sleep Efficiency Score
+    // Điểm hiệu suất giấc ngủ
     const efficiency = sleep?.sleepEfficiency && sleep.sleepEfficiency > 0
         ? Math.min(100, Math.round(sleep.sleepEfficiency))
         : 0;
 
-    // Quality Rating Category
-    let quality = {
-        label: t('dashboard.sleepOptimal'),
-        colorClass: 'sleep-quality-optimal'
-    };
+    // Phân loại chất lượng giấc ngủ
+    let quality: { label: string; colorClass: string };
 
     if (efficiency >= 90) {
         quality = {
@@ -62,7 +64,7 @@ export default function SleepCard({
         };
     }
 
-    // Sleep Stages (Fallback to realistic distribution if missing)
+    // Các giai đoạn giấc ngủ (dùng giá trị mặc định nếu thiếu dữ liệu)
     const deepMins = sleep?.deepSleepMinutes ?? 0;
     const remMins = sleep?.remSleepMinutes ?? 0;
     const lightMins = sleep?.lightSleepMinutes ?? 0;
@@ -76,11 +78,11 @@ export default function SleepCard({
 
     return (
         <div className={`sleep-card ${className}`}>
-            {/* Header */}
+            {/* Phần đầu thẻ */}
             <div className="sleep-header">
                 <div className="sleep-header-main">
                     <div className="sleep-icon-badge">
-                        <Moon size={20} className="sleep-icon-moon" />
+                        <Moon size={20} strokeWidth={2.2} className="sleep-icon-moon" aria-hidden="true" />
                     </div>
                     <div className="sleep-title-wrap">
                         <span className="sleep-title">{t('dashboard.sleep')}</span>
@@ -92,7 +94,7 @@ export default function SleepCard({
                 </span>
             </div>
 
-            {/* Main Value Row */}
+            {/* Hàng hiển thị thời lượng ngủ và hiệu suất */}
             <div className="sleep-metric-row">
                 <div className="sleep-value-group">
                     <span className="sleep-duration-number">
@@ -101,14 +103,14 @@ export default function SleepCard({
                 </div>
 
                 <div className="sleep-efficiency-pill">
-                    <Sparkles size={13} style={{ color: 'var(--accent-indigo)' }} aria-hidden="true" />
+                    <Sparkles size={13} style={{ color: 'var(--text-main)' }} aria-hidden="true" />
                     <span>
                         {t('dashboard.sleepEfficiencyLabel', { val: `${efficiency}` })}
                     </span>
                 </div>
             </div>
 
-            {/* Sleep Stages Spectrum Bar */}
+            {/* Thanh tỷ lệ các giai đoạn giấc ngủ */}
             <div className="sleep-spectrum-wrap">
                 <div className="sleep-spectrum-bar">
                     <div
@@ -134,7 +136,7 @@ export default function SleepCard({
                 </div>
             </div>
 
-            {/* Footer: Sleep Stage Breakdown & Notes */}
+            {/* Phần chân thẻ: Chi tiết thời gian từng giai đoạn giấc ngủ */}
             <div className="sleep-footer">
                 <div className="sleep-stage-pill">
                     <span className="sleep-stage-dot dot-deep" />
