@@ -1,0 +1,114 @@
+.shwi-notfound {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-6, 1.5rem);
+  background-color: var(--bg-main);
+  color: var(--text-main);
+  font-family: var(--font-body);
+}
+
+.shwi-notfound-card {
+  width: 100%;
+  max-width: 27rem;
+  border-radius: var(--radius-xl, 1.25rem);
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-card-solid);
+  box-shadow: var(--card-shadow);
+  padding: var(--space-8, 2rem) var(--space-6, 1.5rem);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3, 0.75rem);
+}
+
+.shwi-notfound-badge {
+  width: 3.25rem;
+  height: 3.25rem;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--primary-tint);
+  border: 1px solid var(--primary-border);
+  color: var(--primary);
+}
+
+.shwi-notfound-code {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 3rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  color: var(--primary);
+}
+
+.shwi-notfound-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  color: var(--text-main);
+}
+
+.shwi-notfound-message {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.shwi-notfound-actions {
+  margin-top: var(--space-3, 0.75rem);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3, 0.75rem);
+  width: 100%;
+}
+
+.shwi-notfound-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 2.5rem;
+  padding: 0.6rem 1.15rem;
+  border-radius: var(--radius-md, 0.75rem);
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+}
+
+.shwi-notfound-btn.is-primary {
+  background-color: var(--primary);
+  color: var(--on-primary);
+  border: 1px solid var(--primary);
+}
+
+.shwi-notfound-btn.is-primary:hover {
+  background-color: var(--primary-hover);
+  border-color: var(--primary-hover);
+}
+
+.shwi-notfound-btn.is-secondary {
+  background-color: var(--bg-elevated);
+  color: var(--text-main);
+  border: 1px solid var(--border-strong);
+}
+
+.shwi-notfound-btn.is-secondary:hover {
+  background-color: var(--bg-hover);
+}
+
+.shwi-notfound-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}

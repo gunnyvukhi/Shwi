@@ -37,8 +37,17 @@ export const PlanCard: React.FC<PlanCardProps> = ({
 
     return (
         <div
+            role="button"
+            tabIndex={0}
+            aria-pressed={isViewing}
             className={`plan-card ${isActive ? 'active-plan' : ''} ${!isActive && isViewing ? 'viewing-plan' : ''}`}
             onClick={() => onPreview(routine)}
+            onKeyDown={(e) => {
+                if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    onPreview(routine);
+                }
+            }}
         >
             <div className="plan-card-top">
                 <div className="plan-card-info">

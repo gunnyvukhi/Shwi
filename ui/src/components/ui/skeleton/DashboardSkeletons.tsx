@@ -66,10 +66,7 @@ export function MovementCardSkeleton() {
               <Skeleton width="9rem" height="0.72rem" variant="text" />
             </div>
           </div>
-          <div className="shwi-skeleton-row" style={{ gap: '0.5rem' }}>
-            <Skeleton width="5.5rem" height="1.45rem" variant="pill" />
-            <Skeleton width={28} height={28} radius="0.5rem" />
-          </div>
+          <Skeleton width="5.5rem" height="1.45rem" variant="pill" />
         </div>
         <div className="shwi-skel-bar-plot" style={{ height: '9.5rem' }} aria-hidden="true">
           {GYM_BAR_HEIGHTS.map((height, idx) => (
@@ -163,10 +160,7 @@ export function NutritionMiniCardSkeleton() {
           <Skeleton width={38} height={38} radius="0.75rem" />
           <Skeleton width="6rem" height="1rem" variant="text" />
         </div>
-        <div className="shwi-skeleton-row" style={{ gap: '0.45rem' }}>
-          <Skeleton width="5.5rem" height="1.45rem" variant="pill" />
-          <Skeleton width={28} height={28} radius="0.5rem" />
-        </div>
+        <Skeleton width="5.5rem" height="1.45rem" variant="pill" />
       </div>
 
       <Skeleton width="9.5rem" height="2rem" />
@@ -274,8 +268,11 @@ export function DashboardSkeleton() {
   return (
     <div className="shwi-skel-dashboard" aria-busy="true" aria-label="Loading dashboard">
       <div className="shwi-skeleton-between shwi-skel-dash-header">
-        <Skeleton width="18rem" height="2.4rem" radius="0.65rem" />
-        <Skeleton width="9.5rem" height="1.1rem" variant="text" />
+        <div className="shwi-skeleton-col" style={{ gap: '0.45rem', maxWidth: '100%' }}>
+          <Skeleton width="min(17rem, 72vw)" height="2.25rem" radius="0.65rem" />
+          <Skeleton width="min(21rem, 84vw)" height="0.95rem" variant="text" />
+        </div>
+        <Skeleton width="10.5rem" height="2rem" variant="pill" />
       </div>
 
       <div className="shwi-skel-dash-stats">

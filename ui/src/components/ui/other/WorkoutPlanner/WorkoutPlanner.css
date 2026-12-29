@@ -9,35 +9,90 @@
 /* 1. Top Header */
 .planner-top-header {
     display: flex;
+    flex-direction: row;
+    align-items: flex-end;
     justify-content: space-between;
-    align-items: center;
     flex-wrap: wrap;
-    gap: 1.25rem;
-    padding-bottom: 0.5rem;
+    gap: var(--space-4, 1rem);
+    padding-bottom: var(--space-2, 0.5rem);
+}
+
+@media (max-width: 639px) {
+    .planner-top-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: var(--space-3, 0.75rem);
+    }
 }
 
 .planner-header-left {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    align-items: flex-start;
+    gap: 0.25rem;
 }
 
 .planner-main-title {
     font-family: var(--font-display);
-    font-size: 2.25rem;
+    font-size: 2.15rem;
     font-weight: 800;
     text-transform: uppercase;
-    letter-spacing: -0.01em;
+    letter-spacing: 0.005em;
     margin: 0;
-    line-height: 1.2;
+    line-height: 1.18;
+    color: var(--text-main);
+}
+
+@media (min-width: 640px) {
+    .planner-main-title {
+        font-size: 2.5rem;
+    }
 }
 
 .title-white {
-    color: var(--text-main, #ffffff);
+    color: var(--text-main);
 }
 
 .title-cyan {
-    color: var(--primary, #38bdf8);
+    color: var(--primary);
+}
+
+.planner-subtitle {
+    margin: 0;
+    font-size: 0.9rem;
+    color: var(--text-muted);
+    line-height: 1.45;
+}
+
+.planner-date-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin: 0;
+    padding: 0.45rem 0.85rem;
+    border-radius: var(--radius-pill, 9999px);
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-card-solid);
+    box-shadow: var(--card-shadow);
+    font-size: 0.825rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+    line-height: 1.2;
+    align-self: flex-end;
+}
+
+.planner-date-icon {
+    color: var(--primary);
+    flex-shrink: 0;
+}
+
+@media (max-width: 639px) {
+    .planner-date-pill {
+        align-self: flex-start;
+    }
 }
 
 /* 2. Main Grid: 2 Columns (Left Sidebar + Right Content) */
@@ -92,9 +147,30 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
-    max-height: 460px;
+    max-height: 404px;
     overflow-y: auto;
-    padding-right: 4px;
+    overflow-x: hidden;
+    padding: 4px;
+    margin: -4px;
+}
+
+.plans-stack::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+}
+
+@supports (scrollbar-width: none) {
+    .plans-stack {
+        scrollbar-width: none;
+    }
+}
+
+.sidebar-footer-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    flex-shrink: 0;
 }
 
 /* Plan Card */
@@ -108,6 +184,11 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
+}
+
+.plan-card:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
 }
 
 .plan-card:hover {
@@ -194,6 +275,7 @@
 }
 
 .mini-pill {
+    appearance: none;
     width: 100%;
     min-width: 0;
     display: flex;
@@ -211,6 +293,11 @@
     white-space: nowrap;
     overflow: hidden;
     transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+}
+
+.mini-pill:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 1px;
 }
 
 .pill-symbol {
@@ -706,6 +793,10 @@
 }
 
 .day-column-card {
+    appearance: none;
+    font: inherit;
+    color: inherit;
+    width: 100%;
     position: relative;
     min-width: 0;
     background: var(--bg-elevated);
@@ -720,6 +811,11 @@
     cursor: pointer;
     transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
     text-align: center;
+}
+
+.day-column-card:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
 }
 
 .theme-light .day-column-card:hover {
@@ -1456,6 +1552,10 @@
 
 /* Empty Plans State in Left Sidebar */
 .empty-plans-card {
+    appearance: none;
+    font: inherit;
+    color: inherit;
+    width: 100%;
     background: var(--bg-depth-1, rgba(255, 255, 255, 0.02));
     border: 1.5px dashed var(--primary-border, rgba(56, 189, 248, 0.35));
     border-radius: 14px;
@@ -1467,6 +1567,11 @@
     gap: 10px;
     cursor: pointer;
     transition: all 0.2s ease;
+}
+
+.empty-plans-card:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
 }
 
 .theme-light .empty-plans-card {
@@ -1513,10 +1618,11 @@
     color: var(--primary, #38bdf8);
 }
 
-/* Compact dashed card at the bottom of MY PLANS */
+/* Compact dashed card pinned at the bottom of MY PLANS */
 .add-plan-dashed-card {
     width: 100%;
     height: 44px;
+    flex-shrink: 0;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -1531,6 +1637,11 @@
     letter-spacing: 0.04em;
     cursor: pointer;
     transition: all 0.2s ease;
+}
+
+.add-plan-dashed-card:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
 }
 
 .theme-light .add-plan-dashed-card {
@@ -1842,6 +1953,7 @@
 .save-week-plan-btn {
     width: 100%;
     height: 40px;
+    flex-shrink: 0;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -1855,6 +1967,11 @@
     font-weight: 700;
     cursor: pointer;
     transition: all 0.2s ease;
+}
+
+.save-week-plan-btn:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
 }
 
 .save-week-plan-btn:hover {

@@ -1,8 +1,6 @@
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import './MovementCard.css';
-import { Flame, Dumbbell, ArrowUpRight } from 'lucide-react';
-import { PATHS } from '../../../routes/paths';
+import { Flame, Dumbbell } from 'lucide-react';
 import { useAuthStore } from '../../../store/useAuthStore';
 import { useWorkoutStore } from '../../../store/useWorkoutStore';
 import {
@@ -51,7 +49,6 @@ const defaultWorkoutLogs: Record<string, { name: string; time: string }> = {
 export default function MovementCard({
     className = ''
 }: MovementCardProps) {
-    const navigate = useNavigate();
     const { t } = useLanguage();
     const [hoveredStepIndex, setHoveredStepIndex] = useState<number | null>(null);
 
@@ -162,8 +159,15 @@ export default function MovementCard({
         fatBurn: 'movement-zone-fatburn',
     };
 
+    const zoneLabelKeys: Record<string, string> = {
+        peak: 'dashboard.Peak',
+        cardio: 'dashboard.hrZoneCardio',
+        fatBurn: 'dashboard.FatBurn',
+    };
+
     const hrZones = movement.hrZones.map((z) => ({
         ...z,
+        label: zoneLabelKeys[z.key] ? t(zoneLabelKeys[z.key]) : z.label,
         colorClass: zoneColorClasses[z.key] || 'movement-zone-fatburn',
     }));
 
@@ -340,20 +344,9 @@ export default function MovementCard({
                             <span className="movement-gym-total">{t('dashboard.totalGymTime', { val: formatMinutesToHhMm(totalGymMinutes) })}</span>
                         </div>
                     </div>
-                    <div className="movement-gym-actions">
-                        <span className="movement-gym-badge">
-                            {t('dashboard.thisWeekSessions', { val: activeSessions })}
-                        </span>
-                        <button
-                            type="button"
-                            className="movement-planner-btn"
-                            onClick={() => navigate(PATHS.WORKOUTS)}
-                            aria-label={t('dashboard.openWorkoutsAria')}
-                            title={t('dashboard.openWorkoutsAria')}
-                        >
-                            <ArrowUpRight size={14} strokeWidth={2.2} aria-hidden="true" />
-                        </button>
-                    </div>
+                    <span className="movement-gym-badge">
+                        {t('dashboard.thisWeekSessions', { val: activeSessions })}
+                    </span>
                 </div>
 
                 <div className="movement-gym-chart-container">

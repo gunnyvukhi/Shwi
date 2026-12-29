@@ -1164,6 +1164,12 @@
 }
 
 .session-picker-item {
+    appearance: none;
+    width: 100%;
+    border: none;
+    font: inherit;
+    color: inherit;
+    text-align: left;
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -1172,6 +1178,17 @@
     background: var(--bg-depth-1, rgba(255, 255, 255, 0.03));
     cursor: pointer;
     transition: background-color var(--transition-fast);
+}
+
+.session-picker-item > span {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.session-picker-item:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 1px;
 }
 
 .session-picker-item:hover {

@@ -1,6 +1,7 @@
 import queue
 import time
-from flask import Blueprint, Response, current_app, jsonify, request, stream_with_context
+from flask import Blueprint, Response, current_app, jsonify, request
+from models import db
 from utils.auth_token_utils import token_required
 from utils.datetime_utils import resolve_today_date
 from utils.realtime_events import (
@@ -49,7 +50,7 @@ def get_bootstrap_data(current_user):
     nutrition_days = min(30, max(1, request.args.get('nutritionDays', 7, type=int) or 7))
     completed_limit = min(200, max(1, request.args.get('completedLimit', 50, type=int) or 50))
 
-    full_user = current_user.get_full_data()
+    full_user = current_user.get_full_data(target_date=today_date)
     active_plan, by_date = _materialize_schedule_range(
         current_user.id, start_date, end_date, today_date
     )
@@ -61,12 +62,13 @@ def get_bootstrap_data(current_user):
         offset=0,
     )
 
-    latest_body = full_user.get('metrics')
     today_iso = today_date.isoformat()
-    if full_user.get('nutrition', {}).get('date') == today_iso:
-        today_nutrition = full_user['nutrition']
-    else:
-        today_nutrition = current_user.get_today_nutrition(today_date, latest_body=latest_body)
+    today_nutrition = full_user.get('nutrition')
+    if not isinstance(today_nutrition, dict) or today_nutrition.get('date') != today_iso:
+        today_nutrition = current_user.get_today_nutrition(
+            today_date,
+            latest_body=full_user.get('metrics'),
+        )
     weekly_history = current_user.get_nutrition_history(end_date=today_date, days=nutrition_days)
 
     return jsonify({
@@ -127,6 +129,9 @@ def stream_user_events(current_user):
         return jsonify({'error': 'Too many concurrent live sync connections'}), 429
 
     user_id = current_user.id
+    # Trả kết nối SQLAlchemy về pool trước khi giữ HTTP stream SSE mở lâu dài
+    db.session.remove()
+    resync_required = since_seq is not None and since_seq > current_seq
 
     def generate():
         deadline = time.monotonic() + max_stream_seconds
@@ -137,6 +142,7 @@ def stream_user_events(current_user):
                 {
                     'userId': str(user_id),
                     'seq': current_seq,
+                    'resyncRequired': resync_required,
                     'ts': int(time.time() * 1000),
                 },
             )
@@ -159,7 +165,7 @@ def stream_user_events(current_user):
             unsubscribe_user_events(user_id, q)
 
     response = Response(
-        stream_with_context(generate()),
+        generate(),
         mimetype='text/event-stream',
         headers={
             'Cache-Control': 'no-cache, no-transform',

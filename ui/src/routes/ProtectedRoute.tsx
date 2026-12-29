@@ -13,9 +13,9 @@ import { parseProfileTab } from '../utils/profileUtils';
  */
 export const ProtectedRoute = () => {
   const location = useLocation();
-  const { isAuthenticated, isInitializing } = useAuthStore();
+  const { isAuthenticated, isInitializing, user } = useAuthStore();
 
-  if (isInitializing && !isAuthenticated) {
+  if (isInitializing && !user) {
     const variant = resolveAppSkeletonVariant(location.pathname);
     const profileTab =
       variant === 'profile'

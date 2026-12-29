@@ -1,6 +1,6 @@
 import logging
 import os
-from urllib.parse import quote_plus, urlparse
+from urllib.parse import quote_plus, unquote, urlparse
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -26,12 +26,33 @@ def _parse_cloudinary_url(raw_url: str) -> tuple[str, str, str]:
     )
 
 
-def _parse_cors_origins(raw_origins: str) -> list[str]:
+def _parse_cors_origins(raw_origins: str, env_name: str = 'DEV') -> list[str]:
     """Tách danh sách origin hợp lệ từ biến môi trường CORS_ALLOWED_ORIGINS."""
     if not raw_origins:
         return list(DEFAULT_CORS_ORIGINS)
     origins = [item.strip().rstrip('/') for item in raw_origins.split(',') if item.strip()]
-    return origins or list(DEFAULT_CORS_ORIGINS)
+    if not origins:
+        return list(DEFAULT_CORS_ORIGINS)
+
+    if env_name != 'PROD' and all(
+        urlparse(origin).hostname in {'localhost', '127.0.0.1'} for origin in origins
+    ):
+        merged: list[str] = []
+        for candidate in [*origins, *DEFAULT_CORS_ORIGINS]:
+            if candidate not in merged:
+                merged.append(candidate)
+        return merged
+
+    return origins
+
+
+def _resolve_mysql_password() -> str:
+    """Đọc mật khẩu MySQL từ tệp secret (`MYSQL_PASSWORD_FILE`) hoặc biến `MYSQL_PASSWORD`."""
+    password_file = os.getenv('MYSQL_PASSWORD_FILE', '').strip()
+    if password_file and os.path.isfile(password_file):
+        with open(password_file, 'r', encoding='utf-8') as f:
+            return f.read().rstrip('\r\n')
+    return os.getenv('MYSQL_PASSWORD', '')
 
 
 def _build_database_uri(host: str, port: int, user: str, password: str, db_name: str) -> str:
@@ -49,6 +70,27 @@ def _build_database_uri(host: str, port: int, user: str, password: str, db_name:
     encoded_user = quote_plus(user)
     encoded_password = quote_plus(password)
     return f"mysql+pymysql://{encoded_user}:{encoded_password}@{host}:{port}/{db_name}?charset=utf8mb4"
+
+
+def _resolve_mysql_connection(
+    host: str,
+    port: int,
+    user: str,
+    password: str,
+    db_name: str,
+) -> tuple[str, int, str, str, str, str]:
+    """Đồng bộ URI SQLAlchemy và từng tham số MYSQL_* từ env hoặc DATABASE_URL."""
+    uri = _build_database_uri(host, port, user, password, db_name)
+    override = os.getenv('DATABASE_URL', '').strip()
+    if not override:
+        return uri, host, port, user, password, db_name
+    parsed = urlparse(uri)
+    resolved_host = parsed.hostname or host
+    resolved_port = parsed.port or port
+    resolved_user = unquote(parsed.username) if parsed.username is not None else user
+    resolved_password = unquote(parsed.password) if parsed.password is not None else password
+    resolved_db = (parsed.path or '').lstrip('/') or db_name
+    return uri, resolved_host, resolved_port, resolved_user, resolved_password, resolved_db
 
 
 _env_name = os.getenv('ENV_NAME', 'DEV').strip().upper() or 'DEV'
@@ -70,11 +112,26 @@ elif _secret_key == DEFAULT_DEV_SECRET_KEY or len(_secret_key) < 32:
         _env_name,
     )
 
-_mysql_host = os.getenv('MYSQL_HOST', 'localhost')
-_mysql_port = int(os.getenv('MYSQL_PORT') or 3306)
-_mysql_user = os.getenv('MYSQL_USER', 'root')
-_mysql_password = os.getenv('MYSQL_PASSWORD', '')
-_mysql_db = os.getenv('MYSQL_DB', 'shwi_db')
+_raw_mysql_host = os.getenv('MYSQL_HOST', 'localhost')
+_raw_mysql_port = int(os.getenv('MYSQL_PORT') or 3306)
+_raw_mysql_user = os.getenv('MYSQL_USER', 'root')
+_raw_mysql_password = _resolve_mysql_password()
+_raw_mysql_db = os.getenv('MYSQL_DB', 'shwi_db')
+
+(
+    _sqlalchemy_database_uri,
+    _mysql_host,
+    _mysql_port,
+    _mysql_user,
+    _mysql_password,
+    _mysql_db,
+) = _resolve_mysql_connection(
+    _raw_mysql_host,
+    _raw_mysql_port,
+    _raw_mysql_user,
+    _raw_mysql_password,
+    _raw_mysql_db,
+)
 _mysql_test_db = os.getenv('MYSQL_TEST_DB', f'{_mysql_db}_test').strip() or f'{_mysql_db}_test'
 
 _url_cloud_name, _url_api_key, _url_api_secret = _parse_cloudinary_url(
@@ -90,7 +147,7 @@ class Config:
     SECRET_KEY = _secret_key
     GOOGLE_CLIENT_ID = os.getenv('GOOGLE_CLIENT_ID', '').strip()
     APPLE_CLIENT_ID = os.getenv('APPLE_CLIENT_ID', '').strip()
-    CORS_ALLOWED_ORIGINS = _parse_cors_origins(os.getenv('CORS_ALLOWED_ORIGINS', ''))
+    CORS_ALLOWED_ORIGINS = _parse_cors_origins(os.getenv('CORS_ALLOWED_ORIGINS', ''), _env_name)
 
     MYSQL_HOST = _mysql_host
     MYSQL_PORT = _mysql_port
@@ -99,13 +156,12 @@ class Config:
     MYSQL_DB = _mysql_db
     MYSQL_TEST_DB = _mysql_test_db
 
-    SQLALCHEMY_DATABASE_URI = _build_database_uri(
-        _mysql_host,
-        _mysql_port,
-        _mysql_user,
-        _mysql_password,
-        _mysql_db,
-    )
+    SQLALCHEMY_DATABASE_URI = _sqlalchemy_database_uri
+    SQLALCHEMY_ENGINE_OPTIONS = {
+        'pool_pre_ping': True,
+        'pool_recycle': 1800,
+        'pool_timeout': 10,
+    }
 
     # Thông tin xác thực Cloudinary Cloud Storage
     CLOUDINARY_CLOUD_NAME = os.getenv('CLOUDINARY_CLOUD_NAME', '').strip() or _url_cloud_name

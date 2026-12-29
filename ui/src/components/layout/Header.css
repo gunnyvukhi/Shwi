@@ -166,7 +166,7 @@
     padding: var(--space-2, 0.5rem);
     box-shadow: var(--popover-shadow, var(--card-shadow));
     z-index: 120;
-    animation: fadeIn 0.15s ease-out;
+    animation: headerDropdownIn 0.15s ease-out;
 }
 
 .dropdown-header {
@@ -288,6 +288,17 @@
 @keyframes headerSyncSpin {
     from { transform: rotate(0deg); }
     to { transform: rotate(360deg); }
+}
+
+@keyframes headerDropdownIn {
+    from { opacity: 0; transform: translateY(-4px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .dropdown-menu {
+        animation: none;
+    }
 }
 
 @media (max-width: 639px) {

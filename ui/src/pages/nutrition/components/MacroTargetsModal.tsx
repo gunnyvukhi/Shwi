@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { RotateCcw, SlidersHorizontal, X } from 'lucide-react';
 import { useLanguage } from '../../../context/LanguageContext';
 import type { NutritionTargets } from '../../../types/nutrition';
@@ -36,12 +36,18 @@ function MacroTargetsForm({
   onResetAuto,
 }: MacroTargetsFormProps) {
   const { t } = useLanguage();
+  const caloriesInputRef = useRef<HTMLInputElement | null>(null);
+  const errorId = useId();
 
   const [calories, setCalories] = useState(String(targets.calories));
   const [protein, setProtein] = useState(String(targets.protein));
   const [carbs, setCarbs] = useState(String(targets.carbs));
   const [fat, setFat] = useState(String(targets.fat));
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    caloriesInputRef.current?.focus();
+  }, []);
 
   const macroEnergySum = Math.round(
     (Number(protein) || 0) * 4 + (Number(carbs) || 0) * 4 + (Number(fat) || 0) * 9
@@ -61,6 +67,16 @@ function MacroTargetsForm({
       !Number.isFinite(fatNum) || fatNum <= 0
     ) {
       setError(t('nutrition.modalValidationError'));
+      return;
+    }
+
+    if (
+      calNum < 500 || calNum > 10000 ||
+      proNum < 10 || proNum > 1000 ||
+      carbNum < 10 || carbNum > 1500 ||
+      fatNum < 10 || fatNum > 500
+    ) {
+      setError(t('nutrition.modalBoundsError'));
       return;
     }
 
@@ -115,7 +131,7 @@ function MacroTargetsForm({
         </div>
 
         {error && (
-          <div role="alert" className="nutrition-modal-error">
+          <div id={errorId} role="alert" className="nutrition-modal-error">
             {error}
           </div>
         )}
@@ -124,10 +140,13 @@ function MacroTargetsForm({
           <label className="nutrition-modal-field">
             <span>{t('nutrition.caloriesLabel')} (kcal)</span>
             <input
+              ref={caloriesInputRef}
               type="number"
               min="500"
               max="10000"
               value={calories}
+              aria-invalid={Boolean(error)}
+              aria-describedby={error ? errorId : undefined}
               onChange={(e) => setCalories(e.target.value)}
             />
           </label>
@@ -209,14 +228,20 @@ export default function MacroTargetsModal({
   onResetAuto,
 }: MacroTargetsModalProps) {
   const titleId = useId();
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (!isOpen) return;
+    previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     document.addEventListener('keydown', handleEsc);
-    return () => document.removeEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('keydown', handleEsc);
+      previousFocusRef.current?.focus?.();
+      previousFocusRef.current = null;
+    };
   }, [isOpen, onClose]);
 
   if (!isOpen) return null;

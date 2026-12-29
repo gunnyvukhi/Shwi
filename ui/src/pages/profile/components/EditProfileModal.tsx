@@ -127,7 +127,11 @@ export default function EditProfileModal({
     resolvedAvatar && resolvedAvatar !== failedPreviewAvatar ? resolvedAvatar : null;
 
   useEffect(() => {
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     nameInputRef.current?.focus();
+    return () => {
+      previousFocus?.focus?.();
+    };
   }, []);
 
   useEffect(() => {
@@ -582,7 +586,7 @@ export default function EditProfileModal({
     <div
       className="profile-modal-backdrop"
       role="presentation"
-      onClick={(e) => {
+      onMouseDown={(e) => {
         if (e.target === e.currentTarget && !isBusy) {
           onClose();
         }

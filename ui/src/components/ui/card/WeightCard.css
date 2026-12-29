@@ -513,7 +513,8 @@
     border: 1px solid var(--border-color);
 }
 
-.wc-goal-badge--gain {
+.wc-goal-badge--gain,
+.wc-goal-badge--maintain {
     background: var(--bg-elevated);
     color: var(--text-muted);
     border: 1px solid var(--border-color);

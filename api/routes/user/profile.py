@@ -177,16 +177,18 @@ def update_profile(current_user):
     has_body_metrics = any(k in data for k in ['currentWeight', 'weight', 'height', 'bodyFat', 'muscleMass'])
     if has_body_metrics:
         latest = current_user.latest_body_condition
+        latest_w = latest.get('weight') if latest else None
+        latest_h = latest.get('height') if latest else None
         w_raw = data.get('currentWeight') if 'currentWeight' in data else data.get('weight')
         h_raw = data.get('height')
         bf_raw = data.get('bodyFat')
         mm_raw = data.get('muscleMass')
 
         w_parsed = parse_bounded_float(w_raw, 20.0, 300.0) if w_raw is not None else None
-        w_val = w_parsed if w_parsed is not None else (latest.get('weight', 70.0) if latest else 70.0)
+        w_val = w_parsed if w_parsed is not None else latest_w
 
         h_parsed = parse_bounded_float(h_raw, 50.0, 260.0) if h_raw is not None else None
-        h_val = h_parsed if h_parsed is not None else (latest.get('height', 175.0) if latest else 175.0)
+        h_val = h_parsed if h_parsed is not None else latest_h
 
         if 'bodyFat' in data:
             if bf_raw is None or str(bf_raw).strip() == '':
@@ -212,17 +214,17 @@ def update_profile(current_user):
             not latest
             or has_explicit_date
             or (w_val, h_val, bf_val, mm_val) != (
-                latest.get('weight'),
-                latest.get('height'),
+                latest_w,
+                latest_h,
                 latest.get('bodyFat'),
                 latest.get('muscleMass'),
             )
         )
-        if metrics_changed:
+        if metrics_changed and w_val is not None:
             new_log = BodyConditionLog(
                 user_id=current_user.id,
                 weight=round(w_val, 1),
-                height=round(h_val, 1),
+                height=round(h_val, 1) if h_val is not None else None,
                 body_fat=bf_val,
                 muscle_mass=mm_val,
                 date=parsed_date,
@@ -231,17 +233,20 @@ def update_profile(current_user):
 
     _apply_nutrition_targets(info, data)
 
-    saved_rhr = None
+    rhr_val = None
     if 'rhr' in data and data['rhr'] is not None:
         rhr_val = parse_bounded_int(data['rhr'], 25, 220)
-        if rhr_val is not None:
-            firebase_service.save_resting_heart_rate(
-                user_id=current_user.id,
-                bpm=rhr_val,
-            )
-            saved_rhr = rhr_val
 
     db.session.commit()
+
+    saved_rhr = None
+    if rhr_val is not None:
+        firebase_service.save_resting_heart_rate(
+            user_id=current_user.id,
+            bpm=rhr_val,
+        )
+        saved_rhr = rhr_val
+
     publish_user_event(
         current_user.id,
         'profile',
@@ -329,6 +334,14 @@ def upload_media(current_user):
     previous_url = info.wallpaper_url if is_wallpaper else info.avatar_url
     prev_public_id = extract_cloudinary_public_id(previous_url, expected_cloud_name=cloud_name)
     new_public_id = extract_cloudinary_public_id(cloud_url, expected_cloud_name=cloud_name)
+
+    if is_wallpaper:
+        info.wallpaper_url = cloud_url
+    else:
+        info.avatar_url = cloud_url
+
+    db.session.commit()
+
     if prev_public_id and prev_public_id != new_public_id:
         delete_from_cloudinary(
             previous_url,
@@ -338,12 +351,6 @@ def upload_media(current_user):
             allowed_folder_prefix=user_folder,
         )
 
-    if is_wallpaper:
-        info.wallpaper_url = cloud_url
-    else:
-        info.avatar_url = cloud_url
-
-    db.session.commit()
     publish_user_event(current_user.id, 'profile', 'media.updated')
 
     return jsonify({
@@ -371,25 +378,23 @@ def delete_profile_media(current_user, media_type):
     user_folder = f"{base_folder.rstrip('/')}/u{current_user.id}"
     info = current_user.get_info()
     if normalized in ('wallpaper', 'cover'):
-        delete_from_cloudinary(
-            info.wallpaper_url,
-            cloud_name,
-            api_key,
-            api_secret,
-            allowed_folder_prefix=user_folder,
-        )
+        target_url = info.wallpaper_url
         info.wallpaper_url = None
     else:
-        delete_from_cloudinary(
-            info.avatar_url,
-            cloud_name,
-            api_key,
-            api_secret,
-            allowed_folder_prefix=user_folder,
-        )
+        target_url = info.avatar_url
         info.avatar_url = None
 
     db.session.commit()
+
+    if target_url:
+        delete_from_cloudinary(
+            target_url,
+            cloud_name,
+            api_key,
+            api_secret,
+            allowed_folder_prefix=user_folder,
+        )
+
     publish_user_event(current_user.id, 'profile', 'media.deleted')
 
     return jsonify({

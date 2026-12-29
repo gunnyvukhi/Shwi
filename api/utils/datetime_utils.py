@@ -46,15 +46,18 @@ def format_utc_iso(dt) -> str | None:
 
 
 def parse_iso_datetime(raw_value) -> datetime | None:
-    """Đọc chuỗi ngày giờ chuẩn ISO-8601 (hỗ trợ hậu tố 'Z') thành datetime.
+    """Đọc chuỗi ngày giờ chuẩn ISO-8601 (hỗ trợ hậu tố 'Z') thành datetime UTC (naive).
 
     Input: raw_value là chuỗi hoặc giá trị ngày giờ ISO-8601.
-    Output: đối tượng datetime hoặc None nếu rỗng hay sai định dạng.
+    Output: đối tượng datetime theo giờ UTC (naive cho MySQL DATETIME) hoặc None nếu rỗng hay sai định dạng.
     """
     if not raw_value:
         return None
     try:
-        return datetime.fromisoformat(str(raw_value).replace('Z', '+00:00'))
+        dt = datetime.fromisoformat(str(raw_value).replace('Z', '+00:00'))
+        if dt.tzinfo is not None:
+            dt = dt.astimezone(timezone.utc).replace(tzinfo=None)
+        return dt
     except Exception:
         return None
 

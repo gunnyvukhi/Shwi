@@ -175,29 +175,32 @@ export default function ResetPassword() {
             />
 
             {/* Ô xác nhận lại mật khẩu */}
-            <div style={{ marginBottom: '1.25rem' }}>
-              <label style={{ display: 'block', fontSize: '0.85rem', color: theme.colors.text2, marginBottom: '0.4rem' }}>
+            <div className="input-group" style={{ marginBottom: '1.25rem' }}>
+              <label
+                htmlFor="reset-confirm-password"
+                className="input-label"
+                style={{ color: theme.colors.text2 }}
+              >
                 {t('resetPassword.confirmPasswordLabel')}
               </label>
-              <input
-                type="password"
-                placeholder={t('resetPassword.confirmPasswordPlaceholder')}
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                style={{
-                  width: '100%',
-                  height: '46px',
-                  backgroundColor: theme.colors.inputbg,
-                  border: '1px solid rgba(255,255,255,0.1)',
-                  borderRadius: '10px',
-                  padding: '0 1rem',
-                  color: theme.colors.title,
-                  fontSize: '0.95rem',
-                  outline: 'none',
-                  boxSizing: 'border-box'
-                }}
-                required
-              />
+              <div className="input-wrap">
+                <input
+                  id="reset-confirm-password"
+                  type="password"
+                  autoComplete="new-password"
+                  minLength={6}
+                  placeholder={t('resetPassword.confirmPasswordPlaceholder')}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  className="text-input"
+                  style={{
+                    backgroundColor: theme.colors.inputbg,
+                    color: theme.colors.title,
+                    boxSizing: 'border-box',
+                  }}
+                  required
+                />
+              </div>
             </div>
 
             {/* Nút xác nhận đặt lại mật khẩu */}

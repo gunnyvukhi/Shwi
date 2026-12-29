@@ -1,10 +1,11 @@
-import { lazy, Suspense, type ComponentType, type ReactNode } from 'react';
+import { Suspense, type ComponentType, type ReactNode } from 'react';
 import {
   AppShellSkeleton,
   AuthSplitPageSkeleton,
   HomePageSkeleton,
 } from '../components/ui/skeleton/PageSkeletons';
 import { parseProfileTab } from '../utils/profileUtils';
+import { lazyWithChunkRecovery } from '../utils/chunkLoadRecovery';
 import {
   loadDashboard,
   loadForgotPassword,
@@ -18,16 +19,16 @@ import {
   loadWorkoutSession,
 } from './routeLoaders';
 
-const HomePage = lazy(loadHome);
-const LoginPage = lazy(loadLogin);
-const RegisterPage = lazy(loadRegister);
-const ForgotPasswordPage = lazy(loadForgotPassword);
-const ResetPasswordPage = lazy(loadResetPassword);
-const DashboardPage = lazy(loadDashboard);
-const WorkoutsPage = lazy(loadWorkouts);
-const WorkoutSessionPage = lazy(loadWorkoutSession);
-const NutritionPage = lazy(loadNutrition);
-const ProfilePage = lazy(loadProfile);
+const HomePage = lazyWithChunkRecovery(loadHome);
+const LoginPage = lazyWithChunkRecovery(loadLogin);
+const RegisterPage = lazyWithChunkRecovery(loadRegister);
+const ForgotPasswordPage = lazyWithChunkRecovery(loadForgotPassword);
+const ResetPasswordPage = lazyWithChunkRecovery(loadResetPassword);
+const DashboardPage = lazyWithChunkRecovery(loadDashboard);
+const WorkoutsPage = lazyWithChunkRecovery(loadWorkouts);
+const WorkoutSessionPage = lazyWithChunkRecovery(loadWorkoutSession);
+const NutritionPage = lazyWithChunkRecovery(loadNutrition);
+const ProfilePage = lazyWithChunkRecovery(loadProfile);
 
 function renderLazy(Component: ComponentType, fallback: ReactNode) {
   return (

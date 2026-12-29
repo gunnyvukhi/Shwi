@@ -342,6 +342,7 @@
   display: grid;
   grid-template-columns: 1fr;
   gap: var(--space-6, 1.5rem);
+  align-items: stretch;
 }
 
 @media (min-width: 1024px) {
@@ -359,6 +360,17 @@
 @media (min-width: 1024px) {
   .shwi-skel-dash-charts {
     grid-column: span 2 / span 2;
+    height: 100%;
+  }
+
+  .shwi-skel-dash-charts > .shwi-skeleton-card {
+    flex: 1 1 0;
+    min-height: 0;
+    justify-content: space-between;
+  }
+
+  .shwi-skel-dash-main .shwi-skel-body-card {
+    height: 100%;
   }
 }
 

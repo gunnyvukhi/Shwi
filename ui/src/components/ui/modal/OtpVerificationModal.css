@@ -11,7 +11,7 @@
   align-items: center;
   justify-content: center;
   z-index: 1000;
-  animation: fadeIn 0.25s ease-out;
+  animation: otpFadeIn 0.25s ease-out;
 }
 
 .otp-card {
@@ -44,7 +44,7 @@
   right: 1rem;
   background: transparent;
   border: none;
-  color: #64748b;
+  color: #9b9da6;
   font-size: 1.25rem;
   cursor: pointer;
   transition: color 0.2s;
@@ -198,7 +198,12 @@
 .otp-resend-row {
   margin-top: 1.25rem;
   font-size: 0.85rem;
-  color: #64748b;
+  color: #9b9da6;
+}
+
+.otp-resend-countdown {
+  color: #9b9da6;
+  margin-left: 0.3rem;
 }
 
 .otp-resend-btn {
@@ -214,12 +219,18 @@
 }
 
 .otp-resend-btn:disabled {
-  color: #64748b;
+  color: #9b9da6;
   cursor: not-allowed;
   text-decoration: none;
 }
 
-@keyframes fadeIn {
+@keyframes otpFadeIn {
   from { opacity: 0; transform: scale(0.96); }
   to { opacity: 1; transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .otp-overlay {
+    animation: none;
+  }
 }

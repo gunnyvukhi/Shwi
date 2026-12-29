@@ -80,6 +80,7 @@ export default function FoodLoggerCard({
 
   const [formErrors, setFormErrors] = useState<{
     food?: string;
+    grams?: string;
     calories?: string;
     protein?: string;
     carbs?: string;
@@ -140,7 +141,10 @@ export default function FoodLoggerCard({
     if (!trimmed) return null;
 
     const parsedGrams = customGrams.trim() ? Number(customGrams) : undefined;
-    const validGrams = parsedGrams !== undefined && Number.isFinite(parsedGrams) && parsedGrams > 0 ? parsedGrams : undefined;
+    const validGrams =
+      parsedGrams !== undefined && Number.isFinite(parsedGrams) && parsedGrams >= 1 && parsedGrams <= 20000
+        ? parsedGrams
+        : undefined;
 
     if (selectedCatalogFood) {
       const baseGrams = selectedCatalogFood.gramsPerServing || 100;
@@ -248,7 +252,7 @@ export default function FoodLoggerCard({
     setAdjustOpen(false);
     setDropdownOpen(false);
     setActiveOptionIdx(-1);
-    setFormErrors((prev) => ({ ...prev, food: undefined }));
+    setFormErrors((prev) => ({ ...prev, food: undefined, grams: undefined }));
   };
 
   /**
@@ -260,7 +264,7 @@ export default function FoodLoggerCard({
     setSelectedCatalogFood(null);
     setDropdownOpen(false);
     setActiveOptionIdx(-1);
-    setFormErrors((prev) => ({ ...prev, food: undefined }));
+    setFormErrors((prev) => ({ ...prev, food: undefined, grams: undefined }));
   };
 
   /**
@@ -292,12 +296,31 @@ export default function FoodLoggerCard({
     } else {
       setCustomGrams('');
     }
+    setFormErrors((prev) => ({ ...prev, grams: undefined }));
     setManualMacros(null);
   };
 
   const handleGramsInputChange = (val: string) => {
     setCustomGrams(val);
     setManualMacros(null);
+    if (formErrors.grams) {
+      const nextErr = validateGramsField(val);
+      setFormErrors((prev) => ({ ...prev, grams: nextErr }));
+    }
+  };
+
+  const validateGramsField = (rawVal: string): string | undefined => {
+    const trimmed = rawVal.trim();
+    if (!trimmed) {
+      setFormErrors((prev) => ({ ...prev, grams: undefined }));
+      return undefined;
+    }
+    const parsed = Number(trimmed);
+    if (!Number.isFinite(parsed) || parsed < 1 || parsed > 20000) {
+      return t('nutrition.errGramsRange');
+    }
+    setFormErrors((prev) => ({ ...prev, grams: undefined }));
+    return undefined;
   };
 
   /**
@@ -393,6 +416,11 @@ export default function FoodLoggerCard({
       nextErrors.food = t('nutrition.errFoodRequired');
     }
 
+    const gramsErr = validateGramsField(customGrams);
+    if (gramsErr) {
+      nextErrors.grams = gramsErr;
+    }
+
     if (manualMacros) {
       (['calories', 'protein', 'carbs', 'fat'] as const).forEach((field) => {
         const val = Number(manualMacros[field]);
@@ -477,6 +505,11 @@ export default function FoodLoggerCard({
             {formErrors.food && (
               <li>
                 <a href={`#${baseId}-food-input`}>{formErrors.food}</a>
+              </li>
+            )}
+            {formErrors.grams && (
+              <li>
+                <a href={`#${baseId}-grams-input`}>{formErrors.grams}</a>
               </li>
             )}
             {formErrors.calories && (
@@ -743,17 +776,32 @@ export default function FoodLoggerCard({
               </div>
 
               <div className="portion-inline-inputs">
-                <label className="portion-inline-field">
-                  <span>{t('nutrition.gramsLabel')} (g)</span>
+                <div className="portion-inline-field">
+                  <label htmlFor={`${baseId}-grams-input`}>
+                    <span>{t('nutrition.gramsLabel')} (g)</span>
+                  </label>
                   <input
+                    id={`${baseId}-grams-input`}
                     type="number"
                     min="1"
+                    max="20000"
                     step="1"
                     placeholder={String(Math.round(liveEstimate.grams || 100))}
                     value={customGrams}
+                    aria-invalid={Boolean(formErrors.grams)}
+                    aria-describedby={formErrors.grams ? `${baseId}-grams-err` : undefined}
                     onChange={(e) => handleGramsInputChange(e.target.value)}
+                    onBlur={(e) => {
+                      const err = validateGramsField(e.target.value);
+                      if (err) setFormErrors((prev) => ({ ...prev, grams: err }));
+                    }}
                   />
-                </label>
+                  {formErrors.grams && (
+                    <span id={`${baseId}-grams-err`} className="nutrition-field-error">
+                      {formErrors.grams}
+                    </span>
+                  )}
+                </div>
 
                 <label className="portion-inline-field">
                   <span>{t('nutrition.timeLabel')}</span>

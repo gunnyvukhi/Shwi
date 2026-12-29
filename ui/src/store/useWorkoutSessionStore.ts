@@ -269,6 +269,7 @@ function loadInitialSession(): ActiveWorkoutSession | null {
     try {
         if (!getAuthToken()) return null;
         const currentUserId = getCurrentAuthUserId();
+        if (!currentUserId) return null;
         const raw = localStorage.getItem(SESSION_STORAGE_KEY);
         if (!raw) return null;
         const parsed = JSON.parse(raw) as ActiveWorkoutSession | null;
@@ -281,7 +282,6 @@ function loadInitialSession(): ActiveWorkoutSession | null {
             typeof parsed.startedAt !== 'number' ||
             Date.now() - parsed.startedAt > MAX_ACTIVE_SESSION_AGE_MS ||
             !parsed.ownerUserId ||
-            !currentUserId ||
             parsed.ownerUserId !== currentUserId
         ) {
             localStorage.removeItem(SESSION_STORAGE_KEY);

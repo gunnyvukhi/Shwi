@@ -6,6 +6,7 @@ from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy.orm import selectinload
 from werkzeug.security import generate_password_hash, check_password_hash
 from datetime import date, datetime, timedelta, timezone
+import logging
 import math
 from utils.datetime_utils import (
     format_duration_hm,
@@ -31,6 +32,7 @@ from utils.workout_utils import (
     normalize_exercise_prescription,
 )
 db = SQLAlchemy()
+logger = logging.getLogger(__name__)
 
 class User(db.Model):
     """
@@ -140,7 +142,9 @@ class User(db.Model):
                 BodyConditionLog.id.desc()
             ).first()
             return record.to_dict() if record is not None else {}
-        except Exception:
+        except Exception as exc:
+            logger.exception('[User.latest_body_condition] Failed for user %s: %s', self.id, exc)
+            db.session.rollback()
             return {}
 
     def get_monthly_weight_history(self):
@@ -230,23 +234,17 @@ class User(db.Model):
         """
         try:
             now = datetime.now(timezone.utc)
-            today = now.date()
-            yesterday = today - timedelta(days=1)
+            window_day = now.date() + timedelta(days=1) if now.hour >= 20 else now.date()
+            window_prev = window_day - timedelta(days=1)
 
-            # Xác định khung thời gian: 20:00 hôm qua -> 20:00 hôm nay
-            start_naive = datetime(yesterday.year, yesterday.month, yesterday.day, 20, 0, 0)
-            end_naive = datetime(today.year, today.month, today.day, 20, 0, 0)
-            start_utc = start_naive.replace(tzinfo=timezone.utc)
-            end_utc = end_naive.replace(tzinfo=timezone.utc)
-
-            sleep_time_col = db.func.coalesce(SleepLog.sleep_date, SleepLog.created_at)
+            # Xác định khung thời gian 20:00 -> 20:00 theo UTC (dịch +1 ngày nếu đã qua 20:00 UTC)
+            start_naive = datetime(window_prev.year, window_prev.month, window_prev.day, 20, 0, 0)
+            end_naive = datetime(window_day.year, window_day.month, window_day.day, 20, 0, 0)
 
             logs = self.sleep_logs.filter(
-                db.or_(
-                    db.and_(sleep_time_col >= start_naive, sleep_time_col <= end_naive),
-                    db.and_(sleep_time_col >= start_utc, sleep_time_col <= end_utc)
-                )
-            ).order_by(sleep_time_col.asc()).all()
+                SleepLog.sleep_date >= start_naive,
+                SleepLog.sleep_date <= end_naive,
+            ).order_by(SleepLog.sleep_date.asc(), SleepLog.id.asc()).all()
 
             if not logs:
                 return {}
@@ -280,7 +278,9 @@ class User(db.Model):
                 'timeLabel': 'Today',
                 'logCount': len(logs)
             }
-        except Exception:
+        except Exception as exc:
+            logger.exception('[User.get_today_sleep_logs] Failed for user %s: %s', self.id, exc)
+            db.session.rollback()
             return {}
     
     def get_today_steps_breakdown(self, target_date=None):
@@ -326,7 +326,9 @@ class User(db.Model):
                 'totalWalkedMinutes': total_minutes,
                 'intervals': intervals  # 6 phần tử tương ứng 6AM, 9AM, 12PM, 3PM, 6PM, 9PM
             }
-        except Exception:
+        except Exception as exc:
+            logger.exception('[User.get_today_steps_breakdown] Failed for user %s: %s', self.id, exc)
+            db.session.rollback()
             return {
                 'date': target_date.isoformat() if target_date else '',
                 'totalSteps': 0,
@@ -391,7 +393,9 @@ class User(db.Model):
                 curr += timedelta(days=1)
 
             return result
-        except Exception:
+        except Exception as exc:
+            logger.exception('[User.get_this_week_workout_logs] Failed for user %s: %s', self.id, exc)
+            db.session.rollback()
             return {}
 
     def get_nutrition_targets(self, latest_body=None):
@@ -417,16 +421,13 @@ class User(db.Model):
 
     def _get_meal_logs_in_date_range(self, start_date: date, end_date: date, ordered: bool = False):
         """Truy vấn các bản ghi MealLog của user trong khoảng ngày [start_date, end_date]."""
-        start_naive = datetime(start_date.year, start_date.month, start_date.day, 0, 0, 0)
-        end_naive = datetime(end_date.year, end_date.month, end_date.day, 23, 59, 59, 999999)
-        start_utc = start_naive.replace(tzinfo=timezone.utc)
-        end_utc = end_naive.replace(tzinfo=timezone.utc)
+        start_dt = datetime(start_date.year, start_date.month, start_date.day, 0, 0, 0)
+        next_day = end_date + timedelta(days=1)
+        end_exclusive = datetime(next_day.year, next_day.month, next_day.day, 0, 0, 0)
 
         query = self.meal_logs.filter(
-            db.or_(
-                db.and_(MealLog.datetime_eaten >= start_naive, MealLog.datetime_eaten <= end_naive),
-                db.and_(MealLog.datetime_eaten >= start_utc, MealLog.datetime_eaten <= end_utc)
-            )
+            MealLog.datetime_eaten >= start_dt,
+            MealLog.datetime_eaten < end_exclusive,
         )
         if ordered:
             query = query.order_by(MealLog.datetime_eaten.asc(), MealLog.id.asc())
@@ -461,7 +462,9 @@ class User(db.Model):
                 'targets': self.get_nutrition_targets(latest_body=latest_body),
                 'meals': [item.to_dict() for item in logs]
             }
-        except Exception:
+        except Exception as exc:
+            logger.exception('[User.get_today_nutrition] Failed for user %s: %s', self.id, exc)
+            db.session.rollback()
             return {
                 'date': target_date.isoformat() if target_date else '',
                 'calories': 0.0,
@@ -514,7 +517,9 @@ class User(db.Model):
                     'mealCount': b['mealCount'] if b else 0,
                 })
             return history
-        except Exception:
+        except Exception as exc:
+            logger.exception('[User.get_nutrition_history] Failed for user %s: %s', self.id, exc)
+            db.session.rollback()
             return [
                 {
                     'date': (start_date + timedelta(days=offset)).isoformat(),
@@ -580,7 +585,9 @@ class User(db.Model):
                 steps_breakdown=breakdown,
                 completed_workout_logs=today_completed,
             )
-        except Exception:
+        except Exception as exc:
+            logger.exception('[User.get_today_movement_summary] Failed for user %s: %s', self.id, exc)
+            db.session.rollback()
             return compute_movement_summary(
                 weight_kg=None,
                 age=None,
@@ -588,15 +595,15 @@ class User(db.Model):
                 completed_workout_logs=[],
             )
 
-    def get_full_data(self):
+    def get_full_data(self, target_date=None):
         """Tổng hợp toàn bộ hồ sơ, chỉ số cơ thể và nhật ký sức khỏe của người dùng trong một lần gọi.
 
-        Input: Không có.
+        Input: target_date (date | None) - ngày mục tiêu để tổng hợp steps/movement/nutrition (mặc định hôm nay UTC).
         Output: dict chứa profile, metrics, sleep, steps, movement, workoutLogs, nutrition và weightHistory.
         """
         account_info = self.to_dict()
         latest_body = self.latest_body_condition
-        steps_breakdown = self.get_today_steps_breakdown()
+        steps_breakdown = self.get_today_steps_breakdown(target_date)
         return {
             'id': str(self.id),
             'profile': {
@@ -617,11 +624,12 @@ class User(db.Model):
             'sleep': self.get_today_sleep_logs(),
             'steps': steps_breakdown,
             'movement': self.get_today_movement_summary(
+                target_date=target_date,
                 latest_body=latest_body,
                 steps_breakdown=steps_breakdown,
             ),
             'workoutLogs': self.get_this_week_workout_logs(),
-            'nutrition': self.get_today_nutrition(latest_body=latest_body),
+            'nutrition': self.get_today_nutrition(target_date=target_date, latest_body=latest_body),
             'weightHistory': self.get_monthly_weight_history(),
         }
 
@@ -772,6 +780,7 @@ class BodyConditionLog(db.Model):
         record_date = self.date or (self.created_at.date() if self.created_at else None)
 
         return {
+            'id': self.id,
             'weight': self.weight,
             'height': self.height,
             'bmi': calculated_bmi,
@@ -1265,6 +1274,9 @@ class SleepLog(db.Model):
     Nhật ký theo dõi giấc ngủ gồm thời lượng, chất lượng và các giai đoạn ngủ.
     """
     __tablename__ = 'sleep_logs'
+    __table_args__ = (
+        db.Index('idx_sleep_user_date', 'user_id', 'sleep_date'),
+    )
 
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
@@ -1313,6 +1325,9 @@ class MealLog(db.Model):
     Nhật ký theo dõi dinh dưỡng, lượng calo và các nhóm chất đa lượng nạp vào.
     """
     __tablename__ = 'meal_logs'
+    __table_args__ = (
+        db.Index('idx_meal_user_dt', 'user_id', 'datetime_eaten'),
+    )
 
     VALID_MEAL_TYPES = VALID_MEAL_TYPES
 

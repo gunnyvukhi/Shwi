@@ -38,8 +38,10 @@ export const DayColumnCard: React.FC<DayColumnCardProps> = ({
     const weekdayShort = t(WEEKDAY_KEYS[dayIndex] || 'calendar.weekdayMon');
 
     return (
-        <div
+        <button
+            type="button"
             className={`day-column-card ${isDayActive ? 'active-day-glow' : ''} ${isDayDone ? 'day-done' : ''} ${isToday ? 'is-today' : ''} ${isCurrentCycleDay ? 'is-cycle-current' : ''}`}
+            aria-pressed={isDayActive}
             onClick={() => onSelect(dayIndex)}
         >
             {isCurrentCycleDay && (
@@ -53,11 +55,11 @@ export const DayColumnCard: React.FC<DayColumnCardProps> = ({
                     aria-hidden="true"
                 />
             )}
-            <div className="col-day-header">
+            <span className="col-day-header">
                 <span className="col-day-name" title={dayDisplayLabel}>
                     {dayDisplayLabel}
                 </span>
-            </div>
+            </span>
             <span className="col-day-date">
                 {day.date ? `${weekdayShort} · ${formatShortDayMonth(day.date)}` : weekdayShort}
             </span>
@@ -65,6 +67,6 @@ export const DayColumnCard: React.FC<DayColumnCardProps> = ({
             <span className="col-ex-count">
                 {isRest ? '-' : t('workout.exShort', { val: exCount })}
             </span>
-        </div>
+        </button>
     );
 };

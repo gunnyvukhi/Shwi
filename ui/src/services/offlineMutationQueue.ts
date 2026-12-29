@@ -155,7 +155,13 @@ function readQueueItems(): OfflineMutationItem[] {
       return [];
     }
     const currentUserId = getCurrentAuthUserId();
-    if (!parsed.ownerUserId || !currentUserId || parsed.ownerUserId !== currentUserId) {
+    if (!currentUserId) {
+      if (!getAuthToken()) {
+        localStorage.removeItem(OFFLINE_QUEUE_STORAGE_KEY);
+      }
+      return [];
+    }
+    if (!parsed.ownerUserId || parsed.ownerUserId !== currentUserId) {
       localStorage.removeItem(OFFLINE_QUEUE_STORAGE_KEY);
       return [];
     }
@@ -353,8 +359,12 @@ export async function flushOfflineQueue(): Promise<{ drained: number; remaining:
   if (inFlightFlush) {
     return inFlightFlush;
   }
+  if (readQueueItems().length === 0) {
+    return { drained: 0, remaining: 0 };
+  }
 
-  const task = (async () => {
+  let task: Promise<{ drained: number; remaining: number }> | null = null;
+  task = (async () => {
     let drained = 0;
     const touched = { nutrition: false, profile: false, workout: false };
 
@@ -400,7 +410,12 @@ export async function flushOfflineQueue(): Promise<{ drained: number; remaining:
       }
     }
 
-    if (drained > 0) {
+    const remaining = readQueueItems().length;
+    if (task && inFlightFlush === task) {
+      inFlightFlush = null;
+    }
+
+    if (drained > 0 && remaining === 0) {
       await Promise.allSettled([
         touched.nutrition ? Promise.resolve(adapters.onAfterNutritionDrain?.()) : Promise.resolve(),
         touched.profile ? Promise.resolve(adapters.onAfterProfileDrain?.()) : Promise.resolve(),
@@ -413,7 +428,7 @@ export async function flushOfflineQueue(): Promise<{ drained: number; remaining:
 
   inFlightFlush = task;
   task.finally(() => {
-    if (inFlightFlush === task) {
+    if (task && inFlightFlush === task) {
       inFlightFlush = null;
     }
   }).catch(() => {});

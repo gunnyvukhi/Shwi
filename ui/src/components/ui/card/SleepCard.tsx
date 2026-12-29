@@ -39,10 +39,29 @@ export default function SleepCard({
         ? Math.min(100, Math.round(sleep.sleepEfficiency))
         : 0;
 
+    // Các giai đoạn giấc ngủ (chỉ tính phần trăm trên dữ liệu thực, tránh hiển thị giả khi trống)
+    const deepMins = Math.max(0, sleep?.deepSleepMinutes ?? 0);
+    const remMins = Math.max(0, sleep?.remSleepMinutes ?? 0);
+    const lightMins = Math.max(0, sleep?.lightSleepMinutes ?? 0);
+    const awakeMins = Math.max(0, sleep?.wasoMinutes ?? 0);
+
+    const totalStageMins = deepMins + remMins + lightMins + awakeMins;
+    const hasSleepData = Boolean(
+        (sleep?.durationMinutes && sleep.durationMinutes > 0) ||
+        (sleep?.logCount && sleep.logCount > 0) ||
+        totalStageMins > 0 ||
+        efficiency > 0
+    );
+
     // Phân loại chất lượng giấc ngủ
     let quality: { label: string; colorClass: string };
 
-    if (efficiency >= 90) {
+    if (!hasSleepData) {
+        quality = {
+            label: t('dashboard.sleepNoData'),
+            colorClass: 'sleep-quality-empty'
+        };
+    } else if (efficiency >= 90) {
         quality = {
             label: t('dashboard.sleepOptimal'),
             colorClass: 'sleep-quality-optimal'
@@ -64,17 +83,29 @@ export default function SleepCard({
         };
     }
 
-    // Các giai đoạn giấc ngủ (dùng giá trị mặc định nếu thiếu dữ liệu)
-    const deepMins = sleep?.deepSleepMinutes ?? 0;
-    const remMins = sleep?.remSleepMinutes ?? 0;
-    const lightMins = sleep?.lightSleepMinutes ?? 0;
-    const awakeMins = sleep?.wasoMinutes ?? 0;
+    let deepPct = 0;
+    let remPct = 0;
+    let lightPct = 0;
+    let awakePct = 0;
 
-    const totalStageMins = Math.max(1, deepMins + remMins + lightMins + awakeMins);
-    const deepPct = Math.max(8, Math.round((deepMins / totalStageMins) * 100));
-    const remPct = Math.max(8, Math.round((remMins / totalStageMins) * 100));
-    const awakePct = Math.max(4, Math.round((awakeMins / totalStageMins) * 100));
-    const lightPct = Math.max(15, 100 - deepPct - remPct - awakePct);
+    if (totalStageMins > 0) {
+        const rawPcts = [
+            Math.round((deepMins / totalStageMins) * 100),
+            Math.round((remMins / totalStageMins) * 100),
+            Math.round((lightMins / totalStageMins) * 100),
+            Math.round((awakeMins / totalStageMins) * 100),
+        ];
+        const diff = 100 - rawPcts.reduce((acc, v) => acc + v, 0);
+        if (diff !== 0) {
+            const stageValues = [deepMins, remMins, lightMins, awakeMins];
+            let maxIdx = 0;
+            for (let i = 1; i < stageValues.length; i += 1) {
+                if (stageValues[i] > stageValues[maxIdx]) maxIdx = i;
+            }
+            rawPcts[maxIdx] = Math.max(0, rawPcts[maxIdx] + diff);
+        }
+        [deepPct, remPct, lightPct, awakePct] = rawPcts;
+    }
 
     return (
         <div className={`sleep-card ${className}`}>

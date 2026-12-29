@@ -31,11 +31,14 @@ def get_body_condition(current_user):
         else:
             return jsonify({'error': 'weight is required'}), 400
 
-        if 'height' in data and data.get('height') is not None:
-            height = parse_bounded_float(data.get('height'), 50.0, 260.0)
+        raw_height = data.get('height')
+        if 'height' in data and raw_height is not None and str(raw_height).strip() != '':
+            height = parse_bounded_float(raw_height, 50.0, 260.0)
             if height is None:
                 return jsonify({'error': 'height must be a finite number between 50 and 260'}), 400
             height = round(height, 1)
+        elif 'height' in data:
+            height = None
         else:
             height = latest_log.get('height') if latest_log else None
 
@@ -62,12 +65,14 @@ def get_body_condition(current_user):
             muscle_mass = latest_log.get('muscleMass') if latest_log else None
 
         raw_bmi = data.get('bmi')
-        if 'bmi' in data and raw_bmi is not None:
+        if 'bmi' in data and raw_bmi is not None and str(raw_bmi).strip() != '':
             bmi = parse_bounded_float(raw_bmi, 10.0, 100.0)
             if bmi is None:
                 return jsonify({'error': 'bmi must be between 10 and 100'}), 400
             bmi = round(bmi, 1)
-        elif latest_log and not height:
+        elif 'bmi' in data:
+            bmi = None
+        elif latest_log and not height and 'height' not in data:
             bmi = latest_log.get('bmi')
         else:
             bmi = None

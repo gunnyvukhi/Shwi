@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 import './Checkbox.css'
 type Props = {
   checked: boolean;
@@ -13,24 +13,30 @@ type Props = {
  * - Output: Giao diện ô chọn có thuộc tính hỗ trợ truy cập ARIA.
  */
 const Checkbox: React.FC<Props> = ({ checked, onChange, label = 'Check box', id }) => {
+  const generatedId = useId();
+  const controlId = id || `${generatedId}-control`;
+  const labelId = `${generatedId}-label`;
+
   return (
     <div className="checkbox-group">
       <button
-        id={id}
+        id={controlId}
         type="button"
         role="checkbox"
         aria-checked={checked}
+        aria-labelledby={labelId}
         onClick={() => onChange(!checked)}
         className="checkbox-btn"
-
       >
         {checked && (
-          <svg width="11" height="9" viewBox="0 0 11 9" fill="none" aria-hidden>
-            <path d="M1 4L4 7L10 1" stroke="#082f49" strokeWidth={2.2} strokeLinecap='round' strokeLinejoin='round'></path>        
-        </svg>
+          <svg width="11" height="9" viewBox="0 0 11 9" fill="none" aria-hidden="true">
+            <path d="M1 4L4 7L10 1" stroke="#071926" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
         )}
       </button>
-      <span className="checkbox-text">{label}</span>
+      <label id={labelId} htmlFor={controlId} className="checkbox-text">
+        {label}
+      </label>
     </div>
   );
 };

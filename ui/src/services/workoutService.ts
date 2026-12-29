@@ -995,10 +995,11 @@ export const workoutService = {
         onError?: (err: Error) => void
     ): WeeklyScheduleDay[] {
         if (routineId && activeRoutineIdCache && routineId !== activeRoutineIdCache) {
-            return this.getScheduleFromRoutine(
-                routinesCache.find((r) => r.id === routineId) || routinesCache[0],
-                weekOffset
-            );
+            const matchedRoutine =
+                routinesCache.find((r) => r.id === routineId) || routinesCache[0];
+            return matchedRoutine
+                ? this.getScheduleFromRoutine(matchedRoutine, weekOffset)
+                : [];
         }
 
         const monday = getMondayOfWeek(weekOffset);
@@ -1687,9 +1688,9 @@ export const workoutService = {
 
         if (snapshotDays) {
             const optimisticDays = snapshotDays.map((item) => {
-                const match =
-                    (targetDate && item.date === targetDate) ||
-                    item.dayOfWeek === params.dayOfWeek;
+                const match = targetDate
+                    ? item.date === targetDate
+                    : item.dayOfWeek === params.dayOfWeek;
                 if (!match) return item;
                 return {
                     ...item,

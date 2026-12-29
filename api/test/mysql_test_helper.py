@@ -14,6 +14,7 @@ from config import Config  # noqa: E402
 
 _TEST_DB_NAME_RE = re.compile(r'^[A-Za-z0-9_]+$')
 _ENSURED_TEST_DBS: set[tuple[str, int, str, str]] = set()
+_ENSURED_SCHEMAS: set[str] = set()
 
 
 def get_mysql_test_uri() -> str:
@@ -99,19 +100,22 @@ def truncate_mysql_test_tables(db_obj) -> None:
 
 def setup_mysql_test_db(db_obj, flask_app=None, init_fn=None) -> None:
     """Khởi tạo schema nếu chưa có và dọn sạch toàn bộ dữ liệu bảng trước mỗi test."""
+    engine = db_obj.engine
+    schema_key = str(engine.url)
     if init_fn is not None and flask_app is not None:
-        init_fn(flask_app)
-    else:
+        if schema_key not in _ENSURED_SCHEMAS:
+            init_fn(flask_app)
+            _ENSURED_SCHEMAS.add(schema_key)
+        else:
+            init_fn(flask_app)
+    elif schema_key not in _ENSURED_SCHEMAS:
         db_obj.create_all()
+        _ENSURED_SCHEMAS.add(schema_key)
     truncate_mysql_test_tables(db_obj)
 
 
 def teardown_mysql_test_db(db_obj) -> None:
-    """Dọn sạch dữ liệu test và đóng kết nối pool SQLAlchemy sau mỗi test."""
-    try:
-        truncate_mysql_test_tables(db_obj)
-    except Exception:
-        pass
+    """Đóng phiên làm việc và giải phóng connection pool SQLAlchemy sau mỗi test."""
     db_obj.session.remove()
     try:
         db_obj.engine.dispose()

@@ -83,7 +83,7 @@ export default function HeartRateCard({
     }
     else if (bpmNum <= 170) {
         zone = {
-            label: 'Cardio',
+            label: t('dashboard.hrZoneCardio'),
             desc: t('dashboard.Cardiovascular'),
             colorClass: 'zone-cardio',
             activeSegment: 4,

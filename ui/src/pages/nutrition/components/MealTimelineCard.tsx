@@ -212,6 +212,7 @@ export default function MealTimelineCard({
                         type="text"
                         className="timeline-edit-input timeline-edit-serving"
                         placeholder={t('nutrition.servingPlaceholder')}
+                        aria-label={t('nutrition.servingPlaceholder')}
                         value={editDraft.servingDesc}
                         onChange={(e) => setEditDraft({ ...editDraft, servingDesc: e.target.value })}
                       />

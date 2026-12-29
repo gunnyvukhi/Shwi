@@ -20,9 +20,9 @@ export function preloadAppRouteChunks(): void {
 
   const scheduleIdle = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 250));
   scheduleIdle(() => {
-    void loadWorkouts();
-    void loadNutrition();
-    void loadProfile();
-    void loadWorkoutSession();
+    void loadWorkouts().catch(() => undefined);
+    void loadNutrition().catch(() => undefined);
+    void loadProfile().catch(() => undefined);
+    void loadWorkoutSession().catch(() => undefined);
   });
 }

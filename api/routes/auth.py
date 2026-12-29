@@ -6,6 +6,7 @@ from urllib.parse import urlparse
 from flask import Blueprint, request, jsonify, current_app
 import jwt
 import requests as http_requests
+from sqlalchemy.exc import IntegrityError
 
 from models import db, User
 from utils.auth_token_utils import (
@@ -124,9 +125,15 @@ def register():
         user.set_password(password)
         db.session.add(user)
 
-    db.session.commit()
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({'error': 'An account with this email already exists'}), 409
+
     clear_otp_failures(email, 'email_verification')
-    send_otp_email(email, otp_code, purpose='email_verification')
+    if not send_otp_email(email, otp_code, purpose='email_verification') and current_app.config.get('ENV_NAME') == 'PROD':
+        logger.warning('[Register] Failed to dispatch verification OTP email to %s', email)
 
     return jsonify({
         'message': 'Account created! Please enter the 6-digit OTP code sent to your email to verify.',
@@ -457,7 +464,14 @@ def google_auth():
         user.set_password(secrets.token_urlsafe(24))
         db.session.add(user)
 
-    db.session.commit()
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        existing = User.query.filter_by(google_id=google_id).first() or User.query.filter_by(email=email).first()
+        if not existing:
+            return jsonify({'error': 'Google authentication conflict, please retry'}), 409
+        user = existing
 
     token = generate_jwt_token(user.id, user.token_version or 0)
     return jsonify({
@@ -517,7 +531,7 @@ def apple_auth():
     else:
         assigned_email = (
             token_email
-            if (token_email and is_valid_email(token_email))
+            if (token_email and email_verified and is_valid_email(token_email))
             else f"{apple_id}@privaterelay.appleid.com"
         )
         user = User(
@@ -529,7 +543,16 @@ def apple_auth():
         user.set_password(secrets.token_urlsafe(24))
         db.session.add(user)
 
-    db.session.commit()
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        existing = User.query.filter_by(apple_id=apple_id).first()
+        if not existing and token_email and email_verified and is_valid_email(token_email):
+            existing = User.query.filter_by(email=token_email).first()
+        if not existing:
+            return jsonify({'error': 'Apple authentication conflict, please retry'}), 409
+        user = existing
 
     token = generate_jwt_token(user.id, user.token_version or 0)
     return jsonify({

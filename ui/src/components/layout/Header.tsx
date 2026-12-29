@@ -2,8 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import './Header.css';
 import {
-    MessageSquare,
-    Bell,
     User,
     Settings,
     Sun,
@@ -146,12 +144,6 @@ export default function Header({
                         </button>
                     )}
                     <LanguageToggle />
-                    <button type="button" className="icon-btn" aria-label="Messages">
-                        <MessageSquare size={19} aria-hidden="true" />
-                    </button>
-                    <button type="button" className="icon-btn" aria-label="Notifications">
-                        <Bell size={19} aria-hidden="true" />
-                    </button>
                     {onToggleTheme && (
                         <button
                             type="button"

@@ -23,7 +23,13 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const setLanguage = (lang: Language) => {
     setLanguageState(lang);
-    localStorage.setItem(LANGUAGE_STORAGE_KEY, lang);
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        localStorage.setItem(LANGUAGE_STORAGE_KEY, lang);
+      }
+    } catch {
+      // Bỏ qua lỗi lưu ngôn ngữ vào localStorage
+    }
   };
 
   const toggleLanguage = () => {

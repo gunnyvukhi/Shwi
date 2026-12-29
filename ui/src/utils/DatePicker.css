@@ -294,7 +294,7 @@
 }
 
 .shwi-dp-quick-btn--today-nav:hover:not(:disabled) {
-    background: rgba(99, 102, 241, 0.12);
+    background: var(--primary-tint, rgba(82, 168, 216, 0.12));
     color: var(--text-main);
     border-color: var(--primary);
 }
@@ -312,8 +312,8 @@
 }
 
 .shwi-dp-quick-btn--done:hover:not(:disabled) {
-    background: var(--primary-hover, #4f46e5);
-    border-color: var(--primary-hover, #4f46e5);
+    background: var(--primary-hover);
+    border-color: var(--primary-hover);
     color: var(--on-primary, #ffffff);
     box-shadow: 0 0 10px var(--accent-glow);
 }

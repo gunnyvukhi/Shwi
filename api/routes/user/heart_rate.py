@@ -29,6 +29,10 @@ def _log_heart_rate(current_user, save_fn, response_key: str, message: str, allo
         bpm=bpm_val,
         recorded_at=recorded_at or datetime.now(timezone.utc),
     )
+    persisted = bool(log_data.pop('persisted', True)) if isinstance(log_data, dict) else False
+    if not persisted:
+        return jsonify({'error': 'Failed to persist heart rate telemetry'}), 503
+
     publish_user_event(
         current_user.id,
         'biometrics',

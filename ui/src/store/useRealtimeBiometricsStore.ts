@@ -22,10 +22,12 @@ interface RealtimeBiometricsState {
 
 let activeConsumerCount = 0;
 let subscribedUserId: string | null = null;
+let streamGeneration = 0;
 let unsubHr: (() => void) | null = null;
 let unsubRhr: (() => void) | null = null;
 
 function teardownStreams(): void {
+  streamGeneration += 1;
   if (unsubHr) {
     unsubHr();
     unsubHr = null;
@@ -60,18 +62,19 @@ export const useRealtimeBiometricsStore = create<RealtimeBiometricsState>((set) 
       });
     }
 
+    const myGen = streamGeneration;
     activeConsumerCount += 1;
 
     if (subscribedUserId !== uid) {
       subscribedUserId = uid;
 
       unsubHr = subscribeToHeartRate(uid, (data) => {
-        if (subscribedUserId !== uid) return;
+        if (subscribedUserId !== uid || myGen !== streamGeneration) return;
         set({ heartRate: data && data.bpm > 0 ? data : null });
       });
 
       unsubRhr = subscribeToRestingHeartRate(uid, (data) => {
-        if (subscribedUserId !== uid) return;
+        if (subscribedUserId !== uid || myGen !== streamGeneration) return;
         const valid = data && data.bpm > 0 ? data : null;
         set({ restingHeartRate: valid });
         if (valid) {
@@ -83,7 +86,7 @@ export const useRealtimeBiometricsStore = create<RealtimeBiometricsState>((set) 
 
     let released = false;
     return () => {
-      if (released) return;
+      if (released || myGen !== streamGeneration || subscribedUserId !== uid) return;
       released = true;
       activeConsumerCount = Math.max(0, activeConsumerCount - 1);
       if (activeConsumerCount === 0) {

@@ -4,6 +4,7 @@
  * - Đầu ra: Khung giao diện hoàn chỉnh kết nối sidebar kế hoạch, lịch tuần 7 ngày, chi tiết ngày và modal xác nhận.
  */
 import React from 'react';
+import { Calendar } from 'lucide-react';
 import { useLanguage } from '../../../../context/LanguageContext';
 import { ActivatePlanModal } from './components/ActivatePlanModal';
 import { DayDetailCard } from './components/DayDetailCard';
@@ -17,6 +18,16 @@ export const ModernWorkoutPlanner: React.FC = () => {
     const { t } = useLanguage();
     useWorkoutPlannerState({ syncLabel: true });
 
+    const dateLocale = t('dashboard.dateLocale') || 'vi-VN';
+    const rawCurrentDate = new Intl.DateTimeFormat(dateLocale, {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+    }).format(new Date()).replace('tháng', 'Tháng');
+    const currentDate = rawCurrentDate
+        ? rawCurrentDate.charAt(0).toUpperCase() + rawCurrentDate.slice(1)
+        : '';
+
     return (
         <div className="modern-workout-planner-wrapper">
             <div className="planner-top-header">
@@ -25,7 +36,13 @@ export const ModernWorkoutPlanner: React.FC = () => {
                         <span className="title-white">{t('workout.plannerTitle')}</span>{' '}
                         <span className="title-cyan">{t('workout.plannerHighlight')}</span>
                     </h1>
+                    <p className="planner-subtitle">{t('workout.plannerSubtitle')}</p>
                 </div>
+
+                <p className="planner-date-pill">
+                    <Calendar size={14} className="planner-date-icon" aria-hidden="true" />
+                    <span>{currentDate}</span>
+                </p>
             </div>
 
             <div className="planner-main-grid">

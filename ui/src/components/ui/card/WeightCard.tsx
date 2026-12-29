@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import {
     TrendingDown,
     TrendingUp,
+    Minus,
     Pencil,
     X,
     ChevronDown,
@@ -67,8 +68,11 @@ export default function WeightCard() {
     const [targetError, setTargetError] = useState<string>('');
     const [syncError, setSyncError] = useState<string | null>(null);
 
-    // Ref và state đóng/mở danh sách chọn loại mục tiêu
+    // Ref và state đóng/mở danh sách chọn loại mục tiêu và quản lý tiêu điểm modal
     const goalDropdownRef = useRef<HTMLDivElement>(null);
+    const weightInputRef = useRef<HTMLInputElement>(null);
+    const updateTriggerRef = useRef<HTMLButtonElement>(null);
+    const wasModalOpenRef = useRef(false);
     const [goalDropdownOpen, setGoalDropdownOpen] = useState(false);
 
     useEffect(() => {
@@ -83,6 +87,27 @@ export default function WeightCard() {
         }
     }, [goalDropdownOpen]);
 
+    useEffect(() => {
+        if (modalOpen) {
+            wasModalOpenRef.current = true;
+            weightInputRef.current?.focus();
+            const handleKeyDown = (e: KeyboardEvent) => {
+                if (e.key === 'Escape') {
+                    if (goalDropdownOpen) {
+                        setGoalDropdownOpen(false);
+                    } else {
+                        setModalOpen(false);
+                    }
+                }
+            };
+            document.addEventListener('keydown', handleKeyDown);
+            return () => document.removeEventListener('keydown', handleKeyDown);
+        } else if (wasModalOpenRef.current) {
+            wasModalOpenRef.current = false;
+            updateTriggerRef.current?.focus();
+        }
+    }, [modalOpen, goalDropdownOpen]);
+
     const closeModal = () => {
         setModalOpen(false);
         setGoalDropdownOpen(false);
@@ -92,11 +117,19 @@ export default function WeightCard() {
     const radius = 45;
     const circumference = 2 * Math.PI * radius;
 
-    const loseWeight = (user?.profile?.fitnessGoal !== undefined && user?.profile?.fitnessGoal !== null) && Number(user.profile.fitnessGoal) === 0;
+    const currentGoalCode = (user?.profile?.fitnessGoal !== undefined && user?.profile?.fitnessGoal !== null)
+        ? Number(user.profile.fitnessGoal)
+        : (currentWeight > 0 && targetWeight > currentWeight ? 1 : 0);
+    const loseWeight = currentGoalCode === 0;
+    const maintainWeight = currentGoalCode === 2;
 
     const progress = loseWeight
         ? (currentWeight > 0 ? Math.min(1, targetWeight / currentWeight) : 0)
-        : (targetWeight > 0 ? Math.min(1, currentWeight / targetWeight) : 0);
+        : maintainWeight
+            ? (currentWeight > 0 && targetWeight > 0
+                ? Math.max(0, Math.min(1, 1 - Math.abs(currentWeight - targetWeight) / Math.max(currentWeight, targetWeight)))
+                : 0)
+            : (targetWeight > 0 ? Math.min(1, currentWeight / targetWeight) : 0);
 
     const dashOffset = circumference * (1 - progress);
 
@@ -106,8 +139,9 @@ export default function WeightCard() {
      * - Output: Không trả về (khởi tạo lại các state biểu mẫu và mở hộp thoại).
      */
     const handleOpen = () => {
+        const currentToday = getTodayIso();
         setWeightText(currentWeight ? String(currentWeight) : '');
-        setWeightDate(todayStr);
+        setWeightDate(currentToday);
         setTargetText(targetWeight ? String(targetWeight) : '');
         setFitnessGoal((user?.profile?.fitnessGoal !== undefined && user?.profile?.fitnessGoal !== null)
             ? Number(user.profile.fitnessGoal)
@@ -171,6 +205,12 @@ export default function WeightCard() {
             }
         }
 
+        const liveTodayStr = getTodayIso();
+        if (weightDate && weightDate > liveTodayStr) {
+            setWeightError(t('dashboard.weightDateFutureError'));
+            hasError = true;
+        }
+
         if (hasError) return;
 
         // Chỉ gọi API cập nhật mục tiêu nếu mục tiêu thực sự thay đổi
@@ -184,7 +224,7 @@ export default function WeightCard() {
 
         // Chỉ gọi API cập nhật chỉ số cơ thể nếu cân nặng hoặc ngày ghi nhận thay đổi so với ban đầu
         const weightValChanged = parsedWeight !== null && parsedWeight !== currentWeight;
-        const dateChanged = weightDate !== todayStr;
+        const dateChanged = weightDate !== liveTodayStr;
         const shouldSaveWeight = (weightValChanged || dateChanged) && parsedWeight !== null;
 
         if (!shouldSaveWeight && !targetChanged) {
@@ -430,12 +470,15 @@ export default function WeightCard() {
                         >
                             {loseWeight
                                 ? <TrendingDown size={15} aria-hidden="true" />
-                                : <TrendingUp size={15} aria-hidden="true" />}
+                                : maintainWeight
+                                    ? <Minus size={15} aria-hidden="true" />
+                                    : <TrendingUp size={15} aria-hidden="true" />}
                             <span>{t('dashboard.targetWeight')} : {targetWeight} kg</span>
                         </div>
                     </div>
 
                     <button
+                        ref={updateTriggerRef}
                         type="button"
                         className="btn-secondary wc-update-trigger-btn"
                         onClick={handleOpen}
@@ -517,11 +560,15 @@ export default function WeightCard() {
             {modalOpen && (
                 <div
                     className="wc-modal-backdrop"
-                    onClick={closeModal}
+                    role="presentation"
+                    onMouseDown={(e) => {
+                        if (e.target === e.currentTarget) {
+                            closeModal();
+                        }
+                    }}
                 >
                     <div
                         className="wc-modal"
-                        onClick={e => e.stopPropagation()}
                         role="dialog"
                         aria-modal="true"
                         aria-labelledby="weight-modal-title"
@@ -558,6 +605,7 @@ export default function WeightCard() {
                                         </label>
                                         <div className="wc-input-wrap">
                                             <input
+                                                ref={weightInputRef}
                                                 id="wc-weight-val"
                                                 type="text"
                                                 inputMode="decimal"
@@ -638,6 +686,11 @@ export default function WeightCard() {
                                                             <TrendingUp size={14} className="wc-goal-icon wc-goal-icon--gain" />
                                                             <span>{t('dashboard.gainWeight')}</span>
                                                         </>
+                                                    ) : fitnessGoal === 2 ? (
+                                                        <>
+                                                            <Minus size={14} className="wc-goal-icon wc-goal-icon--maintain" />
+                                                            <span>{t('dashboard.maintainWeight')}</span>
+                                                        </>
                                                     ) : (
                                                         <>
                                                             <TrendingDown size={14} className="wc-goal-icon wc-goal-icon--lose" />
@@ -691,6 +744,25 @@ export default function WeightCard() {
                                                             <span className="wc-dropdown-item-text">{t('dashboard.gainWeight')}</span>
                                                         </div>
                                                         {fitnessGoal === 1 && <Check size={13} className="wc-dropdown-check" />}
+                                                    </button>
+
+                                                    <button
+                                                        type="button"
+                                                        className={`wc-dropdown-item ${fitnessGoal === 2 ? 'wc-dropdown-item--active' : ''}`}
+                                                        onClick={() => {
+                                                            setFitnessGoal(2);
+                                                            setGoalDropdownOpen(false);
+                                                        }}
+                                                        role="option"
+                                                        aria-selected={fitnessGoal === 2}
+                                                    >
+                                                        <div className="wc-dropdown-item-left">
+                                                            <div className="wc-goal-badge wc-goal-badge--maintain">
+                                                                <Minus size={13} />
+                                                            </div>
+                                                            <span className="wc-dropdown-item-text">{t('dashboard.maintainWeight')}</span>
+                                                        </div>
+                                                        {fitnessGoal === 2 && <Check size={13} className="wc-dropdown-check" />}
                                                     </button>
                                                 </div>
                                             )}

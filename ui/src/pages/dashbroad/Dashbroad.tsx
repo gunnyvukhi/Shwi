@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Calendar } from 'lucide-react';
 import './Dashbroad.css';
 import Header from '../../components/layout/Header';
 import MobileNav from '../../components/layout/MobileNav';
@@ -18,7 +18,6 @@ import {
     MovementCardSkeleton,
     PRChartSkeleton
 } from '../../components/ui/skeleton/PageSkeletons';
-import { PATHS } from '../../routes/paths';
 import { prefetchFromDashboard } from '../../services/appPrefetch';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useNutritionStore } from '../../store/useNutritionStore';
@@ -34,7 +33,6 @@ import { computeProfileMacroTargets } from '../../utils/nutritionEstimator';
  * - Output: Giao diện trang tổng quan hoặc Skeleton trong lúc chờ dữ liệu cốt lõi lần đầu
  */
 export default function Dashboard() {
-    const navigate = useNavigate();
     const { t } = useLanguage();
     const user = useAuthStore((state) => state.user);
     const isDarkTheme = useThemeStore((state) => state.isDarkTheme);
@@ -65,11 +63,14 @@ export default function Dashboard() {
     const showWorkoutPartsSkeleton = (!hasWeek0Cache || !hasLoadedCompleted) && !criticalSettled;
 
     const dateLocale = t('dashboard.dateLocale') || 'vi-VN';
-    const currentDate = new Intl.DateTimeFormat(dateLocale, {
+    const rawCurrentDate = new Intl.DateTimeFormat(dateLocale, {
         weekday: 'long',
         day: 'numeric',
         month: 'long'
     }).format(new Date()).replace('tháng', 'Tháng');
+    const currentDate = rawCurrentDate
+        ? rawCurrentDate.charAt(0).toUpperCase() + rawCurrentDate.slice(1)
+        : '';
 
     /**
      * Lấy lời chào theo khung giờ hiện tại trong ngày.
@@ -84,7 +85,7 @@ export default function Dashboard() {
         return t('dashboard.greetingNight');
     };
     const greetingText = getGreeting();
-    const displayName = user?.profile?.name?.split(' ').pop() || '';
+    const displayName = user?.profile?.name?.trim().split(/\s+/).filter(Boolean).pop() || '';
 
     const profileNutritionTargets = useMemo(() => computeProfileMacroTargets(user), [user]);
     const nutritionTargets = useMemo(
@@ -106,15 +107,27 @@ export default function Dashboard() {
                 ) : (
                     <>
                         <div className="page-header">
-                            {/* Bên trái: Lời chào */}
+                            {/* Bên trái: Lời chào hai tông màu đồng bộ Workouts & Nutrition */}
                             <div className="greeting-banner">
                                 <h1 className="greeting-heading">
-                                    {greetingText}{displayName ? `, ${displayName}` : ''}!
+                                    <span className="greeting-prefix">
+                                        {greetingText}{displayName ? ',' : ''}
+                                    </span>
+                                    {displayName && (
+                                        <>
+                                            {' '}
+                                            <span className="greeting-name">{displayName}</span>
+                                        </>
+                                    )}
                                 </h1>
+                                <p className="greeting-subtitle">{t('dashboard.overviewSubtitle')}</p>
                             </div>
 
-                            {/* Bên phải: Ngày hiện tại */}
-                            <p className="page-date page-date--right">{currentDate}</p>
+                            {/* Bên phải: Huy hiệu ngày hiện tại */}
+                            <p className="page-date page-date--right">
+                                <Calendar size={14} className="page-date-icon" aria-hidden="true" />
+                                <span>{currentDate}</span>
+                            </p>
                         </div>
 
                         {/* Lưới thẻ thống kê */}
@@ -133,7 +146,6 @@ export default function Dashboard() {
                                     proteinGoal={nutritionTargets.protein}
                                     carbsGoal={nutritionTargets.carbs}
                                     fatGoal={nutritionTargets.fat}
-                                    onOpenNutrition={() => navigate(PATHS.NUTRITION)}
                                 />
                             </div>
                         </div>

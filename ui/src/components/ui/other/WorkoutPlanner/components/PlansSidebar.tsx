@@ -35,6 +35,9 @@ export const PlansSidebar: React.FC = () => {
         handleSaveWeekAsPlan
     } = usePlanActions();
 
+    const showSaveWeekBtn = activeRoutine === null && trainingDaysCount > 0;
+    const showAddPlanBtn = routines.length > 0;
+
     return (
         <aside className="planner-left-sidebar">
             <div className="sidebar-section-heading">
@@ -45,17 +48,21 @@ export const PlansSidebar: React.FC = () => {
                 {isInitialLoading && routines.length === 0 ? (
                     <WorkoutPlanCardsSkeleton />
                 ) : routines.length === 0 ? (
-                    <div className="empty-plans-card" onClick={handleOpenNewPlanClick}>
-                        <div className="empty-plans-icon">
+                    <button
+                        type="button"
+                        className="empty-plans-card"
+                        onClick={handleOpenNewPlanClick}
+                    >
+                        <span className="empty-plans-icon">
                             <Dumbbell size={22} aria-hidden="true" />
-                        </div>
-                        <h3 className="empty-plans-title">{t('workout.noPlansTitle')}</h3>
-                        <p className="empty-plans-subtitle">{t('workout.noPlansSubtitle')}</p>
+                        </span>
+                        <span className="empty-plans-title">{t('workout.noPlansTitle')}</span>
+                        <span className="empty-plans-subtitle">{t('workout.noPlansSubtitle')}</span>
                         <span className="empty-plans-cta">
                             <Plus size={14} strokeWidth={2.5} aria-hidden="true" />
                             <span>{t('workout.createFirstPlan')}</span>
                         </span>
-                    </div>
+                    </button>
                 ) : (
                     routines.map((routine) => (
                         <PlanCard
@@ -72,31 +79,35 @@ export const PlansSidebar: React.FC = () => {
                         />
                     ))
                 )}
-
-                {activeRoutine === null && trainingDaysCount > 0 && (
-                    <button
-                        type="button"
-                        className="save-week-plan-btn"
-                        onClick={() => {
-                            void handleSaveWeekAsPlan();
-                        }}
-                    >
-                        <BookmarkPlus size={15} aria-hidden="true" />
-                        <span>{t('workout.saveWeekAsPlanBtn')}</span>
-                    </button>
-                )}
-
-                {routines.length > 0 && (
-                    <button
-                        type="button"
-                        className="add-plan-dashed-card"
-                        onClick={handleOpenNewPlanClick}
-                    >
-                        <Plus size={15} strokeWidth={2.5} aria-hidden="true" />
-                        <span>{t('workout.newPlanBtn')}</span>
-                    </button>
-                )}
             </div>
+
+            {(showSaveWeekBtn || showAddPlanBtn) && (
+                <div className="sidebar-footer-actions">
+                    {showSaveWeekBtn && (
+                        <button
+                            type="button"
+                            className="save-week-plan-btn"
+                            onClick={() => {
+                                void handleSaveWeekAsPlan();
+                            }}
+                        >
+                            <BookmarkPlus size={15} aria-hidden="true" />
+                            <span>{t('workout.saveWeekAsPlanBtn')}</span>
+                        </button>
+                    )}
+
+                    {showAddPlanBtn && (
+                        <button
+                            type="button"
+                            className="add-plan-dashed-card"
+                            onClick={handleOpenNewPlanClick}
+                        >
+                            <Plus size={15} strokeWidth={2.5} aria-hidden="true" />
+                            <span>{t('workout.newPlanBtn')}</span>
+                        </button>
+                    )}
+                </div>
+            )}
         </aside>
     );
 };

@@ -119,7 +119,8 @@
     border-color: var(--border-color);
 }
 
-.sleep-quality-fair {
+.sleep-quality-fair,
+.sleep-quality-empty {
     background-color: var(--bg-elevated);
     color: var(--text-muted);
     border-color: var(--border-color);

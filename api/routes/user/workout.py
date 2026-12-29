@@ -3,7 +3,7 @@ import os
 from flask import Blueprint, request, jsonify
 from sqlalchemy.orm import joinedload, selectinload
 from models import (
-    db, Exercise, WorkoutPlan, WorkoutPlanDetail, WorkoutPlanDetailEx,
+    db, User, Exercise, WorkoutPlan, WorkoutPlanDetail, WorkoutPlanDetailEx,
     WorkoutLog, WorkoutLogDetail
 )
 from utils.auth_token_utils import token_required
@@ -12,7 +12,7 @@ from utils.datetime_utils import (
     parse_workout_date,
     resolve_today_date,
 )
-from utils.input_validation import clamp_int, get_json_dict
+from utils.input_validation import clamp_int, get_json_dict, parse_bounded_int
 from utils.workout_utils import (
     parse_exercise_metrics,
     parse_workout_status,
@@ -99,11 +99,17 @@ def _build_log_details(raw_items, user_id):
         if ex_slug:
             exercise_slugs.add(ex_slug)
 
+        raw_detail_note = item.get('note')
+        safe_detail_note = (
+            str(raw_detail_note).strip()[:1000]
+            if isinstance(raw_detail_note, (str, int, float)) and not isinstance(raw_detail_note, bool)
+            else None
+        )
         normalized_rows.append({
             'exercise_id': ex_id,
             'slug': ex_slug,
             'plan_detail_ex_id': plan_ex_id,
-            'note': item.get('note'),
+            'note': safe_detail_note,
             **metrics,
         })
 
@@ -181,14 +187,19 @@ def _ensure_active_plan(user_id, today_date):
     Input: user_id và today_date (ngày hiện tại làm mốc kích hoạt mặc định).
     Output: Đối tượng WorkoutPlan đang kích hoạt, hoặc None nếu user chưa có kế hoạch nào.
     """
-    active_plan = WorkoutPlan.query.filter_by(
+    plan_options = (
+        selectinload(WorkoutPlan.details)
+        .selectinload(WorkoutPlanDetail.exercises)
+        .joinedload(WorkoutPlanDetailEx.exercise)
+    )
+    active_plan = WorkoutPlan.query.options(plan_options).filter_by(
         user_id=user_id,
         is_active=True,
     ).order_by(WorkoutPlan.priority.asc(), WorkoutPlan.id.asc()).first()
 
     modified = False
     if active_plan is None:
-        first_plan = WorkoutPlan.query.filter_by(user_id=user_id).order_by(
+        first_plan = WorkoutPlan.query.options(plan_options).filter_by(user_id=user_id).order_by(
             WorkoutPlan.priority.asc(),
             WorkoutPlan.id.asc(),
         ).first()
@@ -216,23 +227,28 @@ def _materialize_schedule_range(user_id, start_date, end_date, today_date):
     Output: Cặp (kế hoạch đang kích hoạt, dict ánh xạ ngày -> WorkoutLog chính của ngày đó).
     """
     active_plan = _ensure_active_plan(user_id, today_date)
+    # Khóa bản ghi User trong transaction để tránh race condition tạo trùng PLANNED khi gọi đồng thời
+    db.session.query(User.id).filter_by(id=user_id).with_for_update().first()
 
-    existing = WorkoutLog.query.options(
+    log_options = (
         joinedload(WorkoutLog.plan_detail),
         selectinload(WorkoutLog.details).joinedload(WorkoutLogDetail.exercise),
-    ).filter(
-        WorkoutLog.user_id == user_id,
-        WorkoutLog.workout_date >= start_date,
-        WorkoutLog.workout_date <= end_date,
-    ).order_by(WorkoutLog.workout_date.asc(), WorkoutLog.id.asc()).all()
+    )
 
-    grouped = {}
-    for item in existing:
-        if item.workout_date is None:
-            continue
-        grouped.setdefault(item.workout_date, []).append(item)
+    def _load_by_date():
+        rows = WorkoutLog.query.options(*log_options).filter(
+            WorkoutLog.user_id == user_id,
+            WorkoutLog.workout_date >= start_date,
+            WorkoutLog.workout_date <= end_date,
+        ).order_by(WorkoutLog.workout_date.asc(), WorkoutLog.id.asc()).all()
+        grouped = {}
+        for item in rows:
+            if item.workout_date is None:
+                continue
+            grouped.setdefault(item.workout_date, []).append(item)
+        return {d: select_primary_log(items) for d, items in grouped.items()}
 
-    by_date = {d: select_primary_log(items) for d, items in grouped.items()}
+    by_date = _load_by_date()
 
     if active_plan is not None and active_plan.details:
         sorted_details = sorted(active_plan.details, key=lambda d: d.day_order)
@@ -258,12 +274,12 @@ def _materialize_schedule_range(user_id, start_date, end_date, today_date):
                         )
                         planned.populate_from_plan_detail(detail)
                         db.session.add(planned)
-                        by_date[curr] = planned
                         created_any = True
                 curr += timedelta(days=1)
 
             if created_any:
                 db.session.commit()
+                by_date = _load_by_date()
 
     return active_plan, by_date
 
@@ -351,16 +367,13 @@ def handle_workout(current_user):
 
         default_dur = 0 if status == 'REST' else 45
         duration = data.get('durationMinutes') if 'durationMinutes' in data else data.get('duration_minutes', default_dur)
-        try:
-            dur_val = int(duration)
-            if status == 'COMPLETED' and dur_val <= 0:
-                return jsonify({'error': 'durationMinutes must be greater than 0'}), 400
-            if status != 'COMPLETED' and dur_val < 0:
-                return jsonify({'error': 'durationMinutes cannot be negative'}), 400
-            if dur_val > 720:
-                return jsonify({'error': 'durationMinutes cannot exceed 720'}), 400
-        except (ValueError, TypeError):
-            return jsonify({'error': 'durationMinutes must be an integer'}), 400
+        dur_val = parse_bounded_int(duration, 0 if status != 'COMPLETED' else 1, 720)
+        if dur_val is None:
+            return jsonify({
+                'error': 'durationMinutes must be an integer between 1 and 720'
+                if status == 'COMPLETED'
+                else 'durationMinutes must be an integer between 0 and 720'
+            }), 400
 
         raw_workout_date = data.get('workoutDate') if 'workoutDate' in data else data.get('workout_date')
         workout_date, date_err = parse_workout_date(raw_workout_date)
@@ -608,17 +621,14 @@ def upsert_workout_by_date(current_user, date_str):
 
         if 'durationMinutes' in data or 'duration_minutes' in data:
             raw_dur = data.get('durationMinutes') if 'durationMinutes' in data else data.get('duration_minutes')
-            try:
-                dur_val = int(raw_dur)
-                if status == 'COMPLETED' and dur_val <= 0:
-                    return jsonify({'error': 'durationMinutes must be greater than 0'}), 400
-                if status == 'PLANNED' and dur_val < 0:
-                    return jsonify({'error': 'durationMinutes cannot be negative'}), 400
-                if dur_val > 720:
-                    return jsonify({'error': 'durationMinutes cannot exceed 720'}), 400
-                target.duration_minutes = dur_val
-            except (ValueError, TypeError):
-                return jsonify({'error': 'durationMinutes must be an integer'}), 400
+            dur_val = parse_bounded_int(raw_dur, 1 if status == 'COMPLETED' else 0, 720)
+            if dur_val is None:
+                return jsonify({
+                    'error': 'durationMinutes must be an integer between 1 and 720'
+                    if status == 'COMPLETED'
+                    else 'durationMinutes must be an integer between 0 and 720'
+                }), 400
+            target.duration_minutes = dur_val
         elif status == 'COMPLETED':
             if not target.duration_minutes or target.duration_minutes <= 0:
                 target.duration_minutes = 45
@@ -720,17 +730,14 @@ def handle_single_workout(current_user, log_id):
 
     if 'durationMinutes' in data or 'duration_minutes' in data:
         raw_dur = data.get('durationMinutes') if 'durationMinutes' in data else data.get('duration_minutes')
-        try:
-            dur_val = int(raw_dur)
-            if effective_status == 'COMPLETED' and dur_val <= 0:
-                return jsonify({'error': 'durationMinutes must be greater than 0'}), 400
-            if effective_status != 'COMPLETED' and dur_val < 0:
-                return jsonify({'error': 'durationMinutes cannot be negative'}), 400
-            if dur_val > 720:
-                return jsonify({'error': 'durationMinutes cannot exceed 720'}), 400
-            log.duration_minutes = dur_val
-        except (ValueError, TypeError):
-            return jsonify({'error': 'durationMinutes must be an integer'}), 400
+        dur_val = parse_bounded_int(raw_dur, 1 if effective_status == 'COMPLETED' else 0, 720)
+        if dur_val is None:
+            return jsonify({
+                'error': 'durationMinutes must be an integer between 1 and 720'
+                if effective_status == 'COMPLETED'
+                else 'durationMinutes must be an integer between 0 and 720'
+            }), 400
+        log.duration_minutes = dur_val
 
     if 'workoutDate' in data or 'workout_date' in data:
         raw_date = data.get('workoutDate') if 'workoutDate' in data else data.get('workout_date')
@@ -751,6 +758,13 @@ def handle_single_workout(current_user, log_id):
         if details_err:
             return jsonify({'error': details_err}), 400
         log.details = new_details
+
+    if effective_status == 'REST':
+        log.duration_minutes = 0
+        log.plan_detail_id = None
+        log.details = []
+    elif effective_status == 'COMPLETED' and (log.duration_minutes or 0) <= 0:
+        return jsonify({'error': 'durationMinutes must be greater than 0 for COMPLETED workout'}), 400
 
     db.session.commit()
     publish_user_event(
@@ -871,12 +885,9 @@ def _parse_plan_details(raw_details):
         if raw_order is None:
             day_order = day_idx
         else:
-            try:
-                day_order = int(raw_order)
-                if day_order <= 0:
-                    return None, f'details[{day_idx - 1}].dayOrder must be greater than 0'
-            except (ValueError, TypeError):
-                return None, f'details[{day_idx - 1}].dayOrder must be an integer'
+            day_order = parse_bounded_int(raw_order, 1, 30)
+            if day_order is None:
+                return None, f'details[{day_idx - 1}].dayOrder must be an integer between 1 and 30'
 
         if day_order in seen_orders:
             return None, f'Duplicate dayOrder in details: {day_order}'
@@ -1011,7 +1022,7 @@ def _sync_plan_details(plan, parsed_details):
 
     for existing in existing_details:
         if existing.id not in used_ids:
-            db.session.delete(existing)
+            plan.details.remove(existing)
     db.session.flush()
 
     for idx, detail in enumerate(matched_targets):
@@ -1065,10 +1076,8 @@ def handle_workout_plans(current_user):
             return jsonify({'error': 'name is required'}), 400
 
         if 'priority' in data and data.get('priority') is not None:
-            try:
-                prio_val = int(data['priority'])
-            except (ValueError, TypeError):
-                prio_val = 1
+            prio_parsed = parse_bounded_int(data.get('priority'), -10000, 10000)
+            prio_val = prio_parsed if prio_parsed is not None else 1
         else:
             max_prio = db.session.query(db.func.max(WorkoutPlan.priority)).filter(
                 WorkoutPlan.user_id == current_user.id
@@ -1080,7 +1089,7 @@ def handle_workout_plans(current_user):
             parsed_details, details_err = _parse_plan_details(data.get('details'))
             if details_err:
                 return jsonify({'error': details_err}), 400
-            if parsed_details and not any(d['day_type'] == 'WORKOUT' for d in parsed_details):
+            if not parsed_details or not any(d['day_type'] == 'WORKOUT' for d in parsed_details):
                 return jsonify({'error': 'Plan must include at least one WORKOUT day'}), 400
 
         length = data.get('length', 1)
@@ -1174,14 +1183,15 @@ def activate_workout_plan(current_user, plan_id):
 
     _, by_date = _materialize_schedule_range(current_user.id, start_date, end_date, today_date)
     all_plans = _get_user_plans_with_details(current_user.id)
+    matched_plan = next((p for p in all_plans if p.id == plan_id), None) or plan
     publish_user_event(current_user.id, 'workout', 'plan.activated')
 
     return jsonify({
         'message': 'Workout plan activated successfully',
-        'plan': plan.to_dict(),
+        'plan': matched_plan.to_dict(),
         'plans': [p.to_dict() for p in all_plans],
-        'activePlanId': plan.id,
-        'activePlanActivatedAt': plan.activated_at.isoformat() if plan.activated_at else None,
+        'activePlanId': matched_plan.id,
+        'activePlanActivatedAt': matched_plan.activated_at.isoformat() if matched_plan.activated_at else None,
         'logs': [by_date[d].to_dict() for d in sorted(by_date.keys())],
     }), 200
 
@@ -1232,13 +1242,15 @@ def handle_single_workout_plan(current_user, plan_id):
     data = get_json_dict(request)
     today_date = resolve_today_date(data.get('today') or request.args.get('today'))
 
-    if 'name' in data and str(data['name']).strip():
-        plan.name = str(data['name']).strip()[:100]
+    if 'name' in data:
+        raw_plan_name = data.get('name')
+        if not isinstance(raw_plan_name, str) or not raw_plan_name.strip():
+            return jsonify({'error': 'name must be a non-empty string'}), 400
+        plan.name = raw_plan_name.strip()[:100]
     if 'priority' in data:
-        try:
-            plan.priority = int(data['priority'])
-        except (ValueError, TypeError):
-            pass
+        prio_parsed = parse_bounded_int(data.get('priority'), -10000, 10000)
+        if prio_parsed is not None:
+            plan.priority = prio_parsed
     if 'length' in data:
         plan.length = clamp_int(data['length'], plan.length, 1, 30)
 
@@ -1246,7 +1258,7 @@ def handle_single_workout_plan(current_user, plan_id):
         parsed_details, details_err = _parse_plan_details(data.get('details'))
         if details_err:
             return jsonify({'error': details_err}), 400
-        if parsed_details and not any(d['day_type'] == 'WORKOUT' for d in parsed_details):
+        if not parsed_details or not any(d['day_type'] == 'WORKOUT' for d in parsed_details):
             return jsonify({'error': 'Plan must include at least one WORKOUT day'}), 400
         _sync_plan_details(plan, parsed_details)
         if plan.is_active:

@@ -49,18 +49,26 @@ def normalize_exercise_prescription(kwargs: dict) -> None:
     if reps is None or str(reps).strip() == '':
         kwargs['reps'] = '10'
     else:
-        kwargs['reps'] = str(reps).strip()
+        kwargs['reps'] = str(reps).strip()[:20]
 
     if 'weight_kg' not in kwargs:
         kwargs['weight_kg'] = 0.0
     elif kwargs.get('weight_kg') is not None:
-        kwargs['weight_kg'] = float(kwargs['weight_kg'])
+        try:
+            w_val = float(kwargs['weight_kg'])
+            kwargs['weight_kg'] = w_val if (math.isfinite(w_val) and 0.0 <= w_val <= 2000.0) else 0.0
+        except (ValueError, TypeError, OverflowError):
+            kwargs['weight_kg'] = 0.0
 
     raw_rest = kwargs.get('rest_seconds')
-    if raw_rest is None or raw_rest == '':
+    if raw_rest is None or raw_rest == '' or isinstance(raw_rest, bool):
         kwargs['rest_seconds'] = 90
     else:
-        kwargs['rest_seconds'] = min(600, max(0, int(raw_rest)))
+        try:
+            rest_f = float(raw_rest)
+            kwargs['rest_seconds'] = min(600, max(0, int(rest_f))) if math.isfinite(rest_f) else 90
+        except (ValueError, TypeError, OverflowError):
+            kwargs['rest_seconds'] = 90
 
 
 def normalize_exercise_record(raw: dict) -> dict:
@@ -105,10 +113,15 @@ def parse_exercise_metrics(item, path_prefix: str, idx: int):
         order_val = idx
     else:
         try:
-            order_val = int(raw_order)
+            if isinstance(raw_order, bool):
+                return None, f'{path_prefix}[{idx - 1}].exerciseOrder must be an integer'
+            order_f = float(raw_order)
+            if not math.isfinite(order_f):
+                return None, f'{path_prefix}[{idx - 1}].exerciseOrder must be an integer'
+            order_val = int(order_f)
             if order_val <= 0 or order_val > 200:
                 return None, f'{path_prefix}[{idx - 1}].exerciseOrder must be between 1 and 200'
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, OverflowError):
             return None, f'{path_prefix}[{idx - 1}].exerciseOrder must be an integer'
 
     raw_sets = item.get('sets')
@@ -116,10 +129,15 @@ def parse_exercise_metrics(item, path_prefix: str, idx: int):
         sets_val = 4
     else:
         try:
-            sets_val = int(raw_sets)
+            if isinstance(raw_sets, bool):
+                return None, f'{path_prefix}[{idx - 1}].sets must be an integer'
+            sets_f = float(raw_sets)
+            if not math.isfinite(sets_f):
+                return None, f'{path_prefix}[{idx - 1}].sets must be an integer'
+            sets_val = int(sets_f)
             if sets_val <= 0 or sets_val > 50:
                 return None, f'{path_prefix}[{idx - 1}].sets must be between 1 and 50'
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, OverflowError):
             return None, f'{path_prefix}[{idx - 1}].sets must be an integer'
 
     raw_weight = item.get('weightKg') if 'weightKg' in item else item.get('weight_kg')
@@ -127,10 +145,12 @@ def parse_exercise_metrics(item, path_prefix: str, idx: int):
         weight_val = 0.0
     else:
         try:
+            if isinstance(raw_weight, bool):
+                return None, f'{path_prefix}[{idx - 1}].weightKg must be a number'
             weight_val = float(raw_weight)
             if not math.isfinite(weight_val) or weight_val < 0 or weight_val > 2000:
                 return None, f'{path_prefix}[{idx - 1}].weightKg must be between 0 and 2000'
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, OverflowError):
             return None, f'{path_prefix}[{idx - 1}].weightKg must be a number'
 
     raw_rest = item.get('restSeconds') if 'restSeconds' in item else item.get('rest_seconds')
@@ -138,16 +158,26 @@ def parse_exercise_metrics(item, path_prefix: str, idx: int):
         rest_val = 90
     else:
         try:
-            rest_val = int(raw_rest)
+            if isinstance(raw_rest, bool):
+                return None, f'{path_prefix}[{idx - 1}].restSeconds must be an integer'
+            rest_f = float(raw_rest)
+            if not math.isfinite(rest_f):
+                return None, f'{path_prefix}[{idx - 1}].restSeconds must be an integer'
+            rest_val = int(rest_f)
             if rest_val < 0 or rest_val > 600:
                 return None, f'{path_prefix}[{idx - 1}].restSeconds must be between 0 and 600'
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, OverflowError):
             return None, f'{path_prefix}[{idx - 1}].restSeconds must be an integer'
+
+    raw_reps = item.get('reps')
+    reps_val = str(raw_reps).strip()[:20] if raw_reps is not None else None
+    if reps_val == '':
+        reps_val = None
 
     return {
         'exercise_order': order_val,
         'sets': sets_val,
-        'reps': item.get('reps'),
+        'reps': reps_val,
         'weight_kg': weight_val,
         'rest_seconds': rest_val,
     }, None

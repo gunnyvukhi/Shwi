@@ -1317,8 +1317,9 @@ export default function WorkoutSession() {
                                 </div>
                             ) : (
                                 filteredExercises.map((libEx) => (
-                                    <div
+                                    <button
                                         key={libEx.dbId ?? libEx.id}
+                                        type="button"
                                         className="session-picker-item"
                                         onClick={() => {
                                             if (activeDraft) {
@@ -1332,18 +1333,18 @@ export default function WorkoutSession() {
                                             setSearchQuery('');
                                         }}
                                     >
-                                        <div>
-                                            <div className="picker-item-name">
+                                        <span>
+                                            <span className="picker-item-name">
                                                 {language === 'vi' ? libEx.nameVi : libEx.name}
-                                            </div>
-                                            <div className="picker-item-sub">
+                                            </span>
+                                            <span className="picker-item-sub">
                                                 {t(`muscles.${libEx.targetMuscle}`) ||
                                                     libEx.targetMuscle}{' '}
                                                 • {libEx.category}
-                                            </div>
-                                        </div>
+                                            </span>
+                                        </span>
                                         <Plus size={16} className="text-primary" aria-hidden="true" />
-                                    </div>
+                                    </button>
                                 ))
                             )}
                         </div>

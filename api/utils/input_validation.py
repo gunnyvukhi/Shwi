@@ -14,18 +14,21 @@ def get_json_dict(req) -> dict:
 
 def clamp_int(val, default: int, min_val: int, max_val: int) -> int:
     """Ép kiểu số nguyên an toàn và giới hạn trong khoảng `[min_val, max_val]`."""
-    if val is None or val == '':
+    if val is None or val == '' or isinstance(val, bool):
         return default
     try:
-        parsed = int(val)
-    except (ValueError, TypeError):
+        parsed_f = float(val)
+        if not math.isfinite(parsed_f):
+            return default
+        parsed = int(parsed_f)
+    except (ValueError, TypeError, OverflowError):
         return default
     return max(min_val, min(max_val, parsed))
 
 
 def parse_bounded_float(val, min_val: float, max_val: float) -> float | None:
     """Ép kiểu số thực hữu hạn nằm trong khoảng `[min_val, max_val]`, trả `None` nếu ngoài khoảng hoặc NaN/Inf."""
-    if val is None or val == '':
+    if val is None or val == '' or isinstance(val, bool):
         return None
     try:
         parsed = float(val)
@@ -58,19 +61,27 @@ def parse_float_safe(val, default=None, max_value=None):
     """Đọc số thực không âm và hữu hạn một cách an toàn từ dữ liệu đầu vào.
 
     Input: val là giá trị thô cần đọc; default là giá trị mặc định; max_value giới hạn trên (tùy chọn).
-    Output: số thực >= 0 hữu hạn hoặc giá trị default nếu không hợp lệ.
+    Output: số thực >= 0 hữu hạn hoặc giá trị default đã kẹp trần nếu không hợp lệ.
     """
-    if val is None or val == '':
-        return default
+    safe_default = default
+    if safe_default is not None and max_value is not None:
+        try:
+            if math.isfinite(float(safe_default)):
+                safe_default = min(float(safe_default), float(max_value))
+        except (ValueError, TypeError):
+            pass
+
+    if val is None or val == '' or isinstance(val, bool):
+        return safe_default
     try:
         parsed = float(val)
         if not math.isfinite(parsed) or parsed < 0:
-            return default
+            return safe_default
         if max_value is not None and parsed > max_value:
             return max_value
         return parsed
     except (ValueError, TypeError):
-        return default
+        return safe_default
 
 
 def parse_int_or_none(val, min_value: int | None = None, max_value: int | None = None):

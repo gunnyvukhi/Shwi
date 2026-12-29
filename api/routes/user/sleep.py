@@ -57,7 +57,7 @@ def handle_sleep(current_user):
                 data.get('lightSleepMinutes') if 'lightSleepMinutes' in data else data.get('light_sleep_minutes'),
                 min_value=0, max_value=1440,
             ),
-            sleep_date=sleep_date or datetime.now(timezone.utc),
+            sleep_date=sleep_date or datetime.now(timezone.utc).replace(tzinfo=None),
         )
         db.session.add(log)
         db.session.commit()

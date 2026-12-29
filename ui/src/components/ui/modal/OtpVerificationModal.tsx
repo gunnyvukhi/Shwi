@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useId } from 'react';
 import { Mail, Lock, X } from 'lucide-react';
 import { authService } from '../../../services/authService';
 import type { AuthResponse } from '../../../types/auth';
@@ -17,13 +17,15 @@ interface OtpVerificationModalProps {
  * - Input: `email`, `purpose` (`email_verification` hoặc `password_reset`), `onSuccess` và `onClose`.
  * - Output: Giao diện modal nhập mã OTP, gửi lại mã và tạo mật khẩu mới khi cần.
  */
-export const OtpVerificationModal: React.FC<OtpVerificationModalProps> = ({
+const OtpVerificationModalContent: React.FC<OtpVerificationModalProps> = ({
   email,
   purpose = 'email_verification',
   onSuccess,
   onClose,
 }) => {
   const { t } = useLanguage();
+  const titleId = useId();
+  const descId = useId();
   const [step, setStep] = useState<'otp' | 'new_password'>('otp');
   const [digits, setDigits] = useState<string[]>(Array(6).fill(''));
   const [verifiedOtp, setVerifiedOtp] = useState<string>('');
@@ -35,6 +37,25 @@ export const OtpVerificationModal: React.FC<OtpVerificationModalProps> = ({
   const [resendTimer, setResendTimer] = useState(60);
 
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
+
+  useEffect(() => {
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    return () => {
+      previousFocus?.focus?.();
+    };
+  }, []);
+
+  useEffect(() => {
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('keydown', handleEsc);
+    };
+  }, [onClose]);
 
   useEffect(() => {
     if (step === 'otp' && inputRefs.current[0]) {
@@ -79,10 +100,11 @@ export const OtpVerificationModal: React.FC<OtpVerificationModalProps> = ({
    */
   const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
     e.preventDefault();
-    const pasteData = e.clipboardData.getData('text').trim();
+    const pasteData = e.clipboardData.getData('text').replace(/\s+/g, '');
     if (/^\d{6}$/.test(pasteData)) {
       const pastedDigits = pasteData.split('');
       setDigits(pastedDigits);
+      setError(null);
       if (inputRefs.current[5]) {
         inputRefs.current[5].focus();
       }
@@ -171,17 +193,23 @@ export const OtpVerificationModal: React.FC<OtpVerificationModalProps> = ({
   };
 
   return (
-    <div className="otp-overlay">
-      <div className="otp-card">
-        <button type="button" className="otp-close-btn" onClick={onClose} aria-label="Close">
-          <X size={20} />
+    <div className="otp-overlay" role="presentation">
+      <div
+        className="otp-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={descId}
+      >
+        <button type="button" className="otp-close-btn" onClick={onClose} aria-label={t('common.cancel')}>
+          <X size={20} aria-hidden="true" />
         </button>
 
-        <div className="otp-badge">
+        <div className="otp-badge" aria-hidden="true">
           {step === 'otp' ? <Mail size={26} /> : <Lock size={26} />}
         </div>
 
-        <h2 className="otp-title">
+        <h2 id={titleId} className="otp-title">
           {step === 'otp'
             ? purpose === 'email_verification'
               ? t('otpModal.verifyEmailTitle')
@@ -189,7 +217,7 @@ export const OtpVerificationModal: React.FC<OtpVerificationModalProps> = ({
             : t('otpModal.setNewPasswordTitle')}
         </h2>
 
-        <p className="otp-subtitle">
+        <p id={descId} className="otp-subtitle">
           {step === 'otp' ? (
             <>
               {t('otpModal.sentCodeTo')}<br />
@@ -200,8 +228,8 @@ export const OtpVerificationModal: React.FC<OtpVerificationModalProps> = ({
           )}
         </p>
 
-        {error && <div className="otp-error-msg">{error}</div>}
-        {resendMsg && <div className="otp-success-msg">{resendMsg}</div>}
+        {error && <div className="otp-error-msg" role="alert">{error}</div>}
+        {resendMsg && <div className="otp-success-msg" role="status">{resendMsg}</div>}
 
         {step === 'otp' ? (
           <form onSubmit={handleOtpSubmit}>
@@ -212,8 +240,10 @@ export const OtpVerificationModal: React.FC<OtpVerificationModalProps> = ({
                   ref={(el) => { inputRefs.current[idx] = el; }}
                   type="text"
                   inputMode="numeric"
+                  autoComplete={idx === 0 ? 'one-time-code' : 'off'}
                   maxLength={1}
                   value={digit}
+                  aria-label={`${idx + 1} / 6`}
                   onChange={(e) => handleChange(idx, e.target.value)}
                   onKeyDown={(e) => handleKeyDown(idx, e)}
                   onPaste={handlePaste}
@@ -237,7 +267,7 @@ export const OtpVerificationModal: React.FC<OtpVerificationModalProps> = ({
             <div className="otp-resend-row">
               {t('otpModal.didNotReceive')}
               {resendTimer > 0 ? (
-                <span style={{ color: '#94a3b8', marginLeft: '0.3rem' }}>
+                <span className="otp-resend-countdown">
                   {t('otpModal.resendIn', { seconds: resendTimer })}
                 </span>
               ) : (
@@ -251,9 +281,11 @@ export const OtpVerificationModal: React.FC<OtpVerificationModalProps> = ({
           <form onSubmit={handlePasswordSubmit}>
             <div className="otp-password-group">
               <div>
-                <label className="otp-input-label">{t('login.passwordLabel')}</label>
+                <label className="otp-input-label" htmlFor="otp-new-password">{t('login.passwordLabel')}</label>
                 <input
+                  id="otp-new-password"
                   type="password"
+                  autoComplete="new-password"
                   placeholder={t('otpModal.newPasswordPlaceholder')}
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
@@ -265,9 +297,11 @@ export const OtpVerificationModal: React.FC<OtpVerificationModalProps> = ({
               </div>
 
               <div>
-                <label className="otp-input-label">{t('resetPassword.confirmPasswordLabel')}</label>
+                <label className="otp-input-label" htmlFor="otp-confirm-password">{t('resetPassword.confirmPasswordLabel')}</label>
                 <input
+                  id="otp-confirm-password"
                   type="password"
+                  autoComplete="new-password"
                   placeholder={t('resetPassword.confirmPasswordPlaceholder')}
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
@@ -291,5 +325,12 @@ export const OtpVerificationModal: React.FC<OtpVerificationModalProps> = ({
     </div>
   );
 };
+
+export const OtpVerificationModal: React.FC<OtpVerificationModalProps> = (props) => (
+  <OtpVerificationModalContent
+    key={`${props.email}:${props.purpose ?? 'email_verification'}`}
+    {...props}
+  />
+);
 
 export default OtpVerificationModal;

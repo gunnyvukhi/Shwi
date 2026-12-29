@@ -150,9 +150,10 @@ export function getWeekMondayIsoForDate(dateIso: string): string | null {
  * - Output: Chuỗi ngày mới dạng `YYYY-MM-DD` (nếu `dateStr` sai định dạng sẽ tính từ hôm nay).
  */
 export function shiftDateStr(dateStr: string, deltaDays: number): string {
-    const base = /^\d{4}-\d{2}-\d{2}$/.test(dateStr)
+    const parsed = /^\d{4}-\d{2}-\d{2}$/.test(dateStr)
         ? new Date(`${dateStr}T00:00:00`)
         : new Date();
+    const base = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
     base.setDate(base.getDate() + deltaDays);
     return formatDateIso(base);
 }
@@ -193,6 +194,9 @@ export function formatShortDay(
         return { shortDay: dateStr, displayDate: dateStr };
     }
     const d = new Date(`${dateStr}T00:00:00`);
+    if (Number.isNaN(d.getTime())) {
+        return { shortDay: dateStr, displayDate: dateStr };
+    }
     const shortDay = new Intl.DateTimeFormat(locale, { weekday: 'short' }).format(d);
     const displayDate = new Intl.DateTimeFormat(locale, {
         day: '2-digit',

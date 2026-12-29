@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 from flask import Blueprint, request, jsonify
+from sqlalchemy.exc import IntegrityError
 from models import db, StepLog
 from utils.auth_token_utils import token_required
 from utils.datetime_utils import parse_date_str
@@ -40,7 +41,7 @@ def handle_steps(current_user):
 
         time_label = data.get('timeLabel') or data.get('time_label')
         if not time_label or time_label not in StepLog.STANDARD_INTERVALS:
-            now_hour = datetime.now().hour
+            now_hour = datetime.now(timezone.utc).hour
             time_label = StepLog.determine_time_label(now_hour)
 
         raw_dist = data.get('distanceKm') if 'distanceKm' in data else data.get('distance_km')
@@ -79,7 +80,21 @@ def handle_steps(current_user):
             )
             db.session.add(log)
 
-        db.session.commit()
+        try:
+            db.session.commit()
+        except IntegrityError:
+            db.session.rollback()
+            log = StepLog.query.filter_by(
+                user_id=current_user.id,
+                date=target_date,
+                time_label=time_label,
+            ).first()
+            if not log:
+                return jsonify({'error': 'Could not save step log due to concurrent update'}), 409
+            log.steps = steps_val
+            log.distance_km = dist
+            log.time_walked_minutes = walk_mins
+            db.session.commit()
         publish_user_event(current_user.id, 'steps', 'steps.logged', date=target_date.isoformat())
         return jsonify({
             'message': 'Steps logged successfully',

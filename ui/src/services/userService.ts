@@ -250,7 +250,6 @@ export const userService = {
     bodyFat?: number;
     muscleMass?: number;
     date?: string;
-    targetWeight?: number;
   }): Promise<BodyConditionItem> {
     const res = await fetch(`${USER_API}/body-condition`, {
       method: 'POST',

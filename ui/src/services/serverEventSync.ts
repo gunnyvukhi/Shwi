@@ -247,6 +247,33 @@ function processRawSseFrame(rawFrame: string, expectedGen: number): void {
 
   if (eventName === 'connected') {
     backoffMs = INITIAL_BACKOFF_MS;
+    if (parsed.resyncRequired === true) {
+      lastSeq = typeof parsed.seq === 'number' ? parsed.seq : 0;
+      if (getOfflineQueueCount() > 0) {
+        void useSyncQueueStore.getState().triggerFlush();
+      } else {
+        const todayIso = getTodayIso();
+        const selectedDate = useNutritionStore.getState().selectedDate || todayIso;
+        const workoutStore = useWorkoutStore.getState();
+        const weekOffset = workoutStore.weekOffset;
+        void Promise.allSettled([
+          useAuthStore
+            .getState()
+            .refreshUserSilent()
+            .then((fresh) => {
+              if (fresh?.nutrition?.targets) {
+                useNutritionStore.getState().syncTargetsLocally(fresh.nutrition.targets);
+              }
+            }),
+          useNutritionStore.getState().fetchDailyNutrition(selectedDate, 7, { force: true }),
+          workoutStore.fetchCompletedWorkouts(true),
+          workoutService.fetchPlansFromApi(),
+          workoutService.fetchWeekSchedule(weekOffset),
+          ...(weekOffset !== 0 ? [workoutService.fetchWeekSchedule(0)] : []),
+        ]);
+      }
+      return;
+    }
     if (typeof parsed.seq === 'number' && parsed.seq > lastSeq) {
       lastSeq = parsed.seq;
     }

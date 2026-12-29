@@ -44,16 +44,33 @@ interface PersistedExerciseCatalog {
  * - Output: Chuỗi ID người dùng hiện tại hoặc `null` nếu chưa có phiên đăng nhập.
  */
 export function getCurrentAuthUserId(): string | null {
-    if (typeof window === 'undefined' || !window.sessionStorage) return null;
+    if (typeof window === 'undefined') return null;
     try {
-        const raw = sessionStorage.getItem(AUTH_USER_SESSION_KEY);
-        if (!raw) return null;
-        const parsed = JSON.parse(raw) as { id?: string | number } | null;
-        if (parsed && parsed.id !== undefined && parsed.id !== null) {
-            return String(parsed.id);
+        if (window.sessionStorage) {
+            const raw = sessionStorage.getItem(AUTH_USER_SESSION_KEY);
+            if (raw) {
+                const parsed = JSON.parse(raw) as { id?: string | number } | null;
+                if (parsed && parsed.id !== undefined && parsed.id !== null) {
+                    return String(parsed.id);
+                }
+            }
         }
     } catch {
         // Bỏ qua lỗi đọc hoặc parse JSON từ sessionStorage
+    }
+    try {
+        const token = getAuthToken();
+        if (!token) return null;
+        const parts = token.split('.');
+        if (parts.length < 2) return null;
+        const normalized = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+        const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, '=');
+        const payload = JSON.parse(atob(padded)) as { user_id?: string | number } | null;
+        if (payload && payload.user_id !== undefined && payload.user_id !== null) {
+            return String(payload.user_id);
+        }
+    } catch {
+        // Bỏ qua lỗi giải mã token JWT dự phòng
     }
     return null;
 }

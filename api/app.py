@@ -2,12 +2,17 @@ import logging
 import os
 import re
 import sys
+
+_BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+if _BASE_DIR not in sys.path:
+    sys.path.insert(0, _BASE_DIR)
+
 from flask import Flask, jsonify, request
 from flask_cors import CORS
 import pymysql
 from sqlalchemy import text, inspect
 
-from config import Config
+from config import Config, DEFAULT_CORS_ORIGINS
 from models import db
 from routes.auth import auth_bp
 from routes.user import user_bp
@@ -167,22 +172,38 @@ def init_database(app):
                     db.session.commit()
         print("[DB Status] Verified all tables exist in database according to models.py.")
 
-def create_app():
+def register_cors(app: Flask) -> None:
+    """Cấu hình CORS cho toàn bộ endpoint `/api/*` theo danh sách origin cho phép."""
+    allowed_origins = app.config.get('CORS_ALLOWED_ORIGINS') or list(DEFAULT_CORS_ORIGINS)
+    CORS(
+        app,
+        resources={
+            r"/api/*": {
+                "origins": allowed_origins,
+                "methods": ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+                "allow_headers": [
+                    "Content-Type",
+                    "Authorization",
+                    "X-Shwi-Client-Id",
+                    "Last-Event-ID",
+                    "Accept",
+                ],
+            }
+        },
+    )
+
+
+def create_app(init_db: bool = True):
     """Khởi tạo và cấu hình ứng dụng Flask cùng database và các blueprint API.
 
-    Input: Không có.
+    Input: init_db (bool) - có chạy kiểm tra/khởi tạo bảng lúc boot hay không (mặc định True).
     Output: Đối tượng ứng dụng Flask đã sẵn sàng chạy.
     """
     app = Flask(__name__)
     app.config.from_object(Config)
     app.config.setdefault('MAX_CONTENT_LENGTH', 8 * 1024 * 1024)
 
-    # Bật CORS theo danh sách origin được phép từ cấu hình
-    allowed_origins = app.config.get('CORS_ALLOWED_ORIGINS') or [
-        'http://localhost:5173',
-        'http://127.0.0.1:5173',
-    ]
-    CORS(app, resources={r"/api/*": {"origins": allowed_origins}})
+    register_cors(app)
     register_security_extensions(app)
 
     # Kiểm tra trạng thái database MySQL đích
@@ -204,17 +225,26 @@ def create_app():
 
     @app.route('/api/health', methods=['GET'])
     def health():
-        """Kiểm tra trạng thái hoạt động của API.
+        """Kiểm tra trạng thái hoạt động của API và kết nối MySQL.
 
         Input: Không có.
-        Output: Phản hồi JSON kèm mã HTTP 200 gồm trạng thái dịch vụ.
+        Output: Phản hồi JSON kèm mã HTTP 200 nếu sẵn sàng, hoặc 503 nếu DB mất kết nối.
         """
-        return jsonify({
-            'status': 'healthy',
-            'service': 'Shwi Gym API',
-        }), 200
+        try:
+            db.session.execute(text('SELECT 1'))
+            return jsonify({
+                'status': 'healthy',
+                'service': 'Shwi Gym API',
+            }), 200
+        except Exception:
+            app.logger.warning('Health check DB probe failed')
+            return jsonify({
+                'status': 'unhealthy',
+                'service': 'Shwi Gym API',
+            }), 503
 
-    init_database(app)
+    if init_db:
+        init_database(app)
 
     return app
 

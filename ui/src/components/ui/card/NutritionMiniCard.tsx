@@ -1,5 +1,5 @@
 import './NutritionMiniCard.css';
-import { Utensils, Flame, ArrowUpRight } from 'lucide-react';
+import { Utensils, Flame } from 'lucide-react';
 import { useLanguage } from '../../../context/LanguageContext';
 
 export interface NutritionData {
@@ -16,7 +16,6 @@ export interface NutritionMiniCardProps {
     proteinGoal?: number;
     carbsGoal?: number;
     fatGoal?: number;
-    onOpenNutrition?: () => void;
 }
 
 /**
@@ -31,7 +30,6 @@ export default function NutritionMiniCard({
     proteinGoal = 160,
     carbsGoal = 250,
     fatGoal = 45,
-    onOpenNutrition,
 }: NutritionMiniCardProps) {
     const { t } = useLanguage();
 
@@ -91,28 +89,15 @@ export default function NutritionMiniCard({
                     </div>
                 </div>
 
-                <div className="nutrition-header-actions">
-                    {/* Nhãn hiển thị lượng calo còn lại hoặc vượt mức ở phần đầu thẻ */}
-                    <div className={`nutrition-remaining-pill ${remainingCal < 0 ? 'pill-surplus' : ''}`}>
-                        <Flame size={13} className="nutrition-flame-icon" aria-hidden="true" />
-                        <span>
-                            {remainingCal >= 0
-                                ? t('dashboard.caloriesRemaining', { val: remainingCal.toLocaleString() })
-                                : t('dashboard.caloriesOver', { val: Math.abs(remainingCal).toLocaleString() })
-                            }
-                        </span>
-                    </div>
-                    {onOpenNutrition && (
-                        <button
-                            type="button"
-                            className="nutrition-drilldown-btn"
-                            onClick={onOpenNutrition}
-                            aria-label={t('dashboard.openNutritionAria')}
-                            title={t('dashboard.openNutritionAria')}
-                        >
-                            <ArrowUpRight size={15} strokeWidth={2.2} aria-hidden="true" />
-                        </button>
-                    )}
+                {/* Nhãn hiển thị lượng calo còn lại hoặc vượt mức ở phần đầu thẻ */}
+                <div className={`nutrition-remaining-pill ${remainingCal < 0 ? 'pill-surplus' : ''}`}>
+                    <Flame size={13} className="nutrition-flame-icon" aria-hidden="true" />
+                    <span>
+                        {remainingCal >= 0
+                            ? t('dashboard.caloriesRemaining', { val: remainingCal.toLocaleString() })
+                            : t('dashboard.caloriesOver', { val: Math.abs(remainingCal).toLocaleString() })
+                        }
+                    </span>
                 </div>
             </div>
 

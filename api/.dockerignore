@@ -9,7 +9,3 @@ firebase-key.json
 test/
 uploads/
 .vscode/
-seed.py
-mock_data.py
-check_db.py
-reset_db.py

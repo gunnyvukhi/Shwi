@@ -38,11 +38,13 @@ export default function DatePicker({
 
     const [isOpen, setIsOpen] = useState(false);
     const containerRef = useRef<HTMLDivElement>(null);
+    const triggerRef = useRef<HTMLButtonElement>(null);
 
     // Lấy năm và tháng ban đầu từ value, nếu không hợp lệ thì lấy hôm nay
-    const parsedDate = value && /^\d{4}-\d{2}-\d{2}$/.test(value)
+    const rawParsed = value && /^\d{4}-\d{2}-\d{2}$/.test(value)
         ? new Date(value + 'T00:00:00')
         : new Date();
+    const parsedDate = Number.isNaN(rawParsed.getTime()) ? new Date() : rawParsed;
 
     const [viewOverride, setViewOverride] = useState<{
         anchor: string;
@@ -52,7 +54,7 @@ export default function DatePicker({
     const viewYear = viewOverride && viewOverride.anchor === value ? viewOverride.year : parsedDate.getFullYear();
     const viewMonth = viewOverride && viewOverride.anchor === value ? viewOverride.month : parsedDate.getMonth(); // Tháng tính từ 0 (0 = tháng 1)
 
-    // Bấm ra ngoài vùng lịch thì đóng bảng chọn
+    // Bấm ra ngoài vùng lịch hoặc nhấn Escape thì đóng bảng chọn
     useEffect(() => {
         /**
          * Đóng bảng chọn ngày khi người dùng bấm ra ngoài vùng component.
@@ -64,9 +66,19 @@ export default function DatePicker({
                 setIsOpen(false);
             }
         }
+        function handleKeyDown(e: KeyboardEvent) {
+            if (e.key === 'Escape') {
+                setIsOpen(false);
+                triggerRef.current?.focus();
+            }
+        }
         if (isOpen) {
             document.addEventListener('mousedown', handleClickOutside);
-            return () => document.removeEventListener('mousedown', handleClickOutside);
+            document.addEventListener('keydown', handleKeyDown);
+            return () => {
+                document.removeEventListener('mousedown', handleClickOutside);
+                document.removeEventListener('keydown', handleKeyDown);
+            };
         }
     }, [isOpen]);
 
@@ -225,6 +237,7 @@ export default function DatePicker({
         <div className={`shwi-datepicker ${className}`} ref={containerRef}>
             {/* Nút bấm mở bảng chọn ngày */}
             <button
+                ref={triggerRef}
                 type="button"
                 id={id}
                 name={name}
@@ -245,7 +258,11 @@ export default function DatePicker({
 
             {/* Khung lịch bật lên */}
             {isOpen && (
-                <div className="shwi-datepicker-popover" role="dialog" aria-modal="true">
+                <div
+                    className="shwi-datepicker-popover"
+                    role="dialog"
+                    aria-label={ariaLabel || t('calendar.selectDate')}
+                >
                     {/* Phần đầu: Tên tháng/năm và nút chuyển tháng */}
                     <div className="shwi-dp-header">
                         <button

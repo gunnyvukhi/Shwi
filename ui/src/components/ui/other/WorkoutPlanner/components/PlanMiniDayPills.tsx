@@ -55,11 +55,13 @@ export const PlanMiniDayPills: React.FC<PlanMiniDayPillsProps> = ({
                 }${isCurrentCyclePill ? ` · ${t('workout.todayTag')}` : ''}`;
 
                 return (
-                    <span
+                    <button
                         key={rDay.dayName || `pill-${routine.id}-${dayIndex}-${idx}`}
+                        type="button"
                         className={`mini-pill pill-${meta.badgeType} clickable ${isPillSelected ? 'pill-selected' : ''} ${isCurrentCyclePill ? 'pill-current-day' : ''}`}
                         title={dayTitle}
                         aria-label={dayTitle}
+                        aria-pressed={isPillSelected}
                         onClick={(e) => {
                             e.stopPropagation();
                             onSelectPill(routine, dayIndex);
@@ -68,7 +70,7 @@ export const PlanMiniDayPills: React.FC<PlanMiniDayPillsProps> = ({
                         <span className="pill-symbol" aria-hidden="true">
                             {dayCode}
                         </span>
-                    </span>
+                    </button>
                 );
             })}
         </div>

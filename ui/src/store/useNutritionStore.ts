@@ -658,8 +658,8 @@ export const useNutritionStore = create<NutritionStore>((set, get) => {
       showToast('success', messages.success(payload.mealName || targetMeal?.mealName || ''));
 
       void (async () => {
+        let resolvedId = mealId;
         try {
-          let resolvedId = mealId;
           if (mealId < 0) {
             const pendingCreate = pendingMealCreates.get(mealId);
             if (pendingCreate) {
@@ -707,7 +707,7 @@ export const useNutritionStore = create<NutritionStore>((set, get) => {
           if (isOfflineOrNetworkError(err)) {
             enqueueOfflineMutation({
               kind: 'nutrition.updateMeal',
-              mealId,
+              mealId: resolvedId,
               targetDate,
               payload,
             });
@@ -755,8 +755,8 @@ export const useNutritionStore = create<NutritionStore>((set, get) => {
       showToast('success', messages.success);
 
       void (async () => {
+        let resolvedId = mealId;
         try {
-          let resolvedId = mealId;
           if (mealId < 0) {
             const pendingCreate = pendingMealCreates.get(mealId);
             if (pendingCreate) {
@@ -802,7 +802,7 @@ export const useNutritionStore = create<NutritionStore>((set, get) => {
           if (isOfflineOrNetworkError(err)) {
             enqueueOfflineMutation({
               kind: 'nutrition.deleteMeal',
-              mealId,
+              mealId: resolvedId,
               targetDate,
             });
             return;

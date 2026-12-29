@@ -93,8 +93,7 @@ def init_firebase():
             _firebase_initialized = True
             logger.info(f"[Firebase] REST client initialized for {db_url}")
         except Exception as e:
-            logger.warning(f"[Firebase] REST client init failed ({e}). Skipping RTDB writes.")
-            _firebase_initialized = True
+            logger.warning(f"[Firebase] REST client init failed ({e}). Will retry on next write.")
 
 
 def _get_access_token() -> Optional[str]:
@@ -108,9 +107,10 @@ def _get_access_token() -> Optional[str]:
         return None
     try:
         from google.auth.transport.requests import Request
-        if not _credentials.valid:
-            _credentials.refresh(Request())
-        return _credentials.token
+        with _init_lock:
+            if not _credentials.valid:
+                _credentials.refresh(Request())
+            return _credentials.token
     except Exception as e:
         logger.error(f"[Firebase] Token refresh error: {e}")
         return None
@@ -182,8 +182,8 @@ def _save_metric(user_id: Any, metric: str, bpm: int, recorded_at: Any = None) -
         'recordedAt': _format_iso(recorded_at),
         'updatedAt': now_iso
     }
-    _rtdb_put(f"users/{uid_str}/{metric}", payload)
-    return payload
+    ok = _rtdb_put(f"users/{uid_str}/{metric}", payload)
+    return {**payload, 'persisted': ok}
 
 
 # ==========================================

@@ -148,8 +148,12 @@ export function ExercisePickerSkeleton() {
 export function WorkoutsPageSkeleton() {
   return (
     <div className="shwi-skel-workouts-route" aria-busy="true" aria-label="Loading workout planner">
-      <div className="shwi-skeleton-between">
-        <Skeleton width="17.5rem" height="2.25rem" radius="0.6rem" />
+      <div className="shwi-skeleton-between shwi-skel-dash-header">
+        <div className="shwi-skeleton-col" style={{ gap: '0.45rem', maxWidth: '100%' }}>
+          <Skeleton width="min(17.5rem, 72vw)" height="2.25rem" radius="0.65rem" />
+          <Skeleton width="min(23rem, 86vw)" height="0.95rem" variant="text" />
+        </div>
+        <Skeleton width="10.5rem" height="2rem" variant="pill" />
       </div>
       <div className="shwi-skel-workouts-grid">
         <PlansSidebarSkeleton />

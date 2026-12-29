@@ -49,14 +49,15 @@ export function getUserMutationEpoch(): number {
  * - Output: Đối tượng `User` nếu dữ liệu JSON hợp lệ, hoặc `null` nếu chưa có/lỗi.
  */
 const getInitialUser = (): User | null => {
-  if (typeof window === 'undefined' || !window.sessionStorage) return null;
-  const savedUser = sessionStorage.getItem(AUTH_USER_SESSION_KEY);
-  if (savedUser) {
-    try {
+  if (typeof window === 'undefined') return null;
+  try {
+    if (!window.sessionStorage) return null;
+    const savedUser = sessionStorage.getItem(AUTH_USER_SESSION_KEY);
+    if (savedUser) {
       return JSON.parse(savedUser) as User;
-    } catch {
-      return null;
     }
+  } catch {
+    return null;
   }
   return null;
 };
@@ -96,7 +97,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     if (!prevUserId || prevUserId !== user.id) {
       runAllStoreResets();
     }
-    sessionStorage.setItem(AUTH_USER_SESSION_KEY, JSON.stringify(user));
+    try {
+      sessionStorage.setItem(AUTH_USER_SESSION_KEY, JSON.stringify(user));
+    } catch {
+      // Bỏ qua nếu trình duyệt chặn hoặc đầy dung lượng storage
+    }
     setAuthToken(token, options?.rememberMe ?? true);
     set({ user, token, isAuthenticated: true, isInitializing: false });
   },
@@ -149,7 +154,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     const fromRemote = isApplyingCrossTabMessage();
     bumpUserMutationEpoch();
     clearAuthToken();
-    sessionStorage.removeItem(AUTH_USER_SESSION_KEY);
+    try {
+      sessionStorage.removeItem(AUTH_USER_SESSION_KEY);
+    } catch {
+      // Bỏ qua lỗi truy cập sessionStorage khi đăng xuất
+    }
     runAllStoreResets();
     set({
       user: null,
@@ -182,7 +191,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           runAllStoreResets();
         }
         if (userMutationEpoch === epochAtStart || !get().user) {
-          sessionStorage.setItem(AUTH_USER_SESSION_KEY, JSON.stringify(user));
+          try {
+            sessionStorage.setItem(AUTH_USER_SESSION_KEY, JSON.stringify(user));
+          } catch {
+            // Bỏ qua lỗi dung lượng sessionStorage
+          }
           set({
             user,
             token,
@@ -234,7 +247,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           runAllStoreResets();
         }
         if (userMutationEpoch === epochAtStart) {
-          sessionStorage.setItem(AUTH_USER_SESSION_KEY, JSON.stringify(user));
+          try {
+            sessionStorage.setItem(AUTH_USER_SESSION_KEY, JSON.stringify(user));
+          } catch {
+            // Bỏ qua lỗi dung lượng sessionStorage
+          }
           set({ user, token, isAuthenticated: true, isInitializing: false });
         }
         return user;

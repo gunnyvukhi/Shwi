@@ -18,9 +18,13 @@ export const LANGUAGE_STORAGE_KEY = 'shwi_language';
  */
 export const getSavedLanguage = (): Language => {
   if (typeof window !== 'undefined' && window.localStorage) {
-    const saved = localStorage.getItem(LANGUAGE_STORAGE_KEY);
-    if (saved === 'vi' || saved === 'en') {
-      return saved;
+    try {
+      const saved = localStorage.getItem(LANGUAGE_STORAGE_KEY);
+      if (saved === 'vi' || saved === 'en') {
+        return saved;
+      }
+    } catch {
+      return 'en';
     }
   }
   return 'en';

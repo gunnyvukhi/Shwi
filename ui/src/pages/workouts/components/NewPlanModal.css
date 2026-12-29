@@ -616,6 +616,13 @@
 }
 
 .lib-ex-row {
+    appearance: none;
+    width: 100%;
+    background: transparent;
+    border: none;
+    font: inherit;
+    color: inherit;
+    text-align: left;
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -623,6 +630,11 @@
     border-radius: 8px;
     cursor: pointer;
     transition: background 0.15s ease;
+}
+
+.lib-ex-row:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: -2px;
 }
 
 .lib-ex-row:hover {

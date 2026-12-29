@@ -4,6 +4,7 @@ import {
   clearOfflineQueue,
   flushOfflineQueue,
   getOfflineQueueCount,
+  registerOfflineQueueAdapters,
   subscribeOfflineQueueCount,
 } from '../services/offlineMutationQueue';
 import { registerStoreReset } from './resetRegistry';
@@ -84,6 +85,12 @@ export const useSyncQueueStore = create<SyncQueueState>((set, get) => {
       set({ pendingCount: 0, isSyncing: false, lastSyncError: null });
     },
   };
+});
+
+registerOfflineQueueAdapters({
+  onPermanentError: (msg) => {
+    useSyncQueueStore.getState().setLastSyncError(msg);
+  },
 });
 
 registerStoreReset(() => {

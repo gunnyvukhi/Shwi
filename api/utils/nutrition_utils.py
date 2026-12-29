@@ -131,7 +131,7 @@ def resolve_meal_datetime(data: dict, fallback_dt: datetime | None = None) -> da
 
     if parsed_date is not None:
         base_time = parsed_time or (
-            fallback_dt.time() if fallback_dt else datetime.now().time().replace(microsecond=0)
+            fallback_dt.time() if fallback_dt else datetime.now(timezone.utc).time().replace(microsecond=0)
         )
         return datetime(
             parsed_date.year,
@@ -144,7 +144,7 @@ def resolve_meal_datetime(data: dict, fallback_dt: datetime | None = None) -> da
 
     parsed_dt = parse_iso_datetime(raw_dt)
     if parsed_dt is not None:
-        return parsed_dt.replace(tzinfo=None)
+        return parsed_dt
 
     if fallback_dt is not None and parsed_time is not None:
         d = fallback_dt.date()
@@ -354,34 +354,34 @@ def _extract_quantity_and_clean_query(norm_text: str) -> dict:
 
     m_weight = WEIGHT_RE.search(cleaned)
     if m_weight:
-        val = _parse_num(m_weight.group(1))
+        val = min(20000.0, max(0.0, _parse_num(m_weight.group(1))))
         unit = m_weight.group(2)
-        grams_amount = max(1.0, val * WEIGHT_UNIT_TO_GRAMS.get(unit, 1.0))
-        explicit_unit_label = f"{int(round(grams_amount))}g" if unit != 'kg' else f"{val:g}kg"
+        grams_amount = min(20000.0, max(1.0, val * WEIGHT_UNIT_TO_GRAMS.get(unit, 1.0)))
+        explicit_unit_label = f"{int(round(grams_amount))}g" if unit != 'kg' else f"{grams_amount / 1000.0:g}kg"
         cleaned = (cleaned[:m_weight.start()] + ' ' + cleaned[m_weight.end():]).strip()
 
     if grams_amount is None:
         m_vol = VOLUME_RE.search(cleaned)
         if m_vol:
-            val = _parse_num(m_vol.group(1))
+            val = min(20000.0, max(0.0, _parse_num(m_vol.group(1))))
             unit = m_vol.group(2)
-            volume_ml = max(1.0, val * VOLUME_UNIT_TO_ML.get(unit, 1.0))
+            volume_ml = min(20000.0, max(1.0, val * VOLUME_UNIT_TO_ML.get(unit, 1.0)))
             explicit_unit_label = f"{int(round(volume_ml))}ml"
             cleaned = (cleaned[:m_vol.start()] + ' ' + cleaned[m_vol.end():]).strip()
 
     if grams_amount is None and volume_ml is None:
         m_serv = SERVING_RE.search(cleaned)
         if m_serv:
-            val = _parse_num(m_serv.group(1))
+            val = min(100.0, max(0.25, _parse_num(m_serv.group(1))))
             unit = m_serv.group(2)
-            servings_count = max(0.25, val)
+            servings_count = val
             explicit_unit_label = f"{val:g} {unit}".strip()
             cleaned = (cleaned[:m_serv.start()] + ' ' + cleaned[m_serv.end():]).strip()
         else:
             m_lead = LEADING_NUM_RE.match(cleaned)
             if m_lead:
-                val = _parse_num(m_lead.group(1))
-                servings_count = max(0.25, val)
+                val = min(100.0, max(0.25, _parse_num(m_lead.group(1))))
+                servings_count = val
                 explicit_unit_label = f"{val:g}x"
                 cleaned = cleaned[m_lead.end():].strip()
 
@@ -405,7 +405,7 @@ def _heuristic_estimate(clean_query: str) -> dict:
     q = clean_query
 
     def has_any(words: tuple[str, ...]) -> bool:
-        return any(w in q or w in tokens for w in words)
+        return any((w in q if ' ' in w else w in tokens) for w in words)
 
     if has_any(('uc ga', 'chicken', 'ga', 'thit bo', 'beef', 'thit heo', 'pork', 'vit', 'duck', 'suon')):
         base = {'calories': 210.0, 'protein': 26.0, 'carbs': 2.0, 'fat': 10.5, 'fiber': 0.0, 'grams': 120.0}

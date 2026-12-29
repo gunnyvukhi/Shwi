@@ -15,8 +15,12 @@ const STORAGE_KEY = 'shwi_theme';
  */
 const getInitialTheme = (): boolean => {
   if (typeof window !== 'undefined' && window.localStorage) {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    return saved !== null ? saved === 'dark' : true;
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      return saved !== null ? saved === 'dark' : true;
+    } catch {
+      return true;
+    }
   }
   return true;
 };
@@ -53,7 +57,11 @@ export const useThemeStore = create<ThemeState>((set) => ({
     set((state) => {
       const next = !state.isDarkTheme;
       if (typeof window !== 'undefined' && window.localStorage) {
-        localStorage.setItem(STORAGE_KEY, next ? 'dark' : 'light');
+        try {
+          localStorage.setItem(STORAGE_KEY, next ? 'dark' : 'light');
+        } catch {
+          // Bỏ qua lỗi lưu theme vào localStorage
+        }
       }
       syncDocumentTheme(next);
       return { isDarkTheme: next };
@@ -67,7 +75,11 @@ export const useThemeStore = create<ThemeState>((set) => ({
    */
   setDarkTheme: (isDark: boolean) => {
     if (typeof window !== 'undefined' && window.localStorage) {
-      localStorage.setItem(STORAGE_KEY, isDark ? 'dark' : 'light');
+      try {
+        localStorage.setItem(STORAGE_KEY, isDark ? 'dark' : 'light');
+      } catch {
+        // Bỏ qua lỗi lưu theme vào localStorage
+      }
     }
     syncDocumentTheme(isDark);
     set({ isDarkTheme: isDark });

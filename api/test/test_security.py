@@ -1,26 +1,30 @@
 import io
+import json
 import os
 import sys
+import tempfile
 import unittest
 import pathlib
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from unittest.mock import patch
 
 from flask import Flask
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
-from app import MySQLConnectionError, create_app, register_security_extensions
-from config import _build_database_uri
-from models import db, User
+from app import MySQLConnectionError, create_app, register_cors, register_security_extensions
+from config import _build_database_uri, _parse_cors_origins, _resolve_mysql_connection, _resolve_mysql_password
+from models import Exercise, MealLog, User, WorkoutLog, db
 from routes.auth import auth_bp
 from routes.user import user_bp
 from utils.auth_token_utils import generate_jwt_token
+from utils.nutrition_utils import _heuristic_estimate
 from utils.profile_utils import delete_from_cloudinary, detect_image_ext
 from utils.rate_limit import reset_rate_limiter
 from utils.realtime_events import (
     MAX_SUBSCRIBERS_PER_USER,
     TooManySubscribersError,
+    reset_realtime_broker,
     subscribe_user_events,
     unsubscribe_user_events,
 )
@@ -39,6 +43,11 @@ class TestSecurityHardening(unittest.TestCase):
         self.flask_app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
         self.flask_app.config['SECRET_KEY'] = 'test-security-secret-key-at-least-32-chars'
         self.flask_app.config['ENABLE_RATE_LIMIT_IN_TESTS'] = False
+        self.flask_app.config['CORS_ALLOWED_ORIGINS'] = _parse_cors_origins(
+            'http://localhost:5173,http://127.0.0.1:5173',
+            'DEV',
+        )
+        register_cors(self.flask_app)
         register_security_extensions(self.flask_app)
         db.init_app(self.flask_app)
         self.flask_app.register_blueprint(auth_bp)
@@ -353,6 +362,232 @@ class TestSecurityHardening(unittest.TestCase):
         with patch.dict(os.environ, {'DATABASE_URL': 'mysql://u:p@localhost:3306/shwi_db'}, clear=False):
             uri = _build_database_uri('localhost', 3306, 'root', '', 'shwi_db')
             self.assertEqual(uri, 'mysql+pymysql://u:p@localhost:3306/shwi_db')
+
+    # 15. Config reads MYSQL_PASSWORD_FILE and syncs MYSQL_* fields from DATABASE_URL
+    def test_config_mysql_password_file_and_database_url_sync(self):
+        fd, secret_path = tempfile.mkstemp(prefix='shwi_secret_')
+        try:
+            with os.fdopen(fd, 'w', encoding='utf-8') as f:
+                f.write('secret_from_file_2026\r\n')
+            with patch.dict(os.environ, {'MYSQL_PASSWORD_FILE': secret_path, 'MYSQL_PASSWORD': 'ignored'}, clear=False):
+                self.assertEqual(_resolve_mysql_password(), 'secret_from_file_2026')
+        finally:
+            os.unlink(secret_path)
+
+        with patch.dict(os.environ, {'DATABASE_URL': 'mysql://tester:p%40ss@dbhost:3307/custom_db'}, clear=False):
+            uri, host, port, user, password, db_name = _resolve_mysql_connection(
+                'localhost', 3306, 'root', '', 'shwi_db'
+            )
+            self.assertEqual(uri, 'mysql+pymysql://tester:p%40ss@dbhost:3307/custom_db')
+            self.assertEqual((host, port, user, password, db_name), ('dbhost', 3307, 'tester', 'p@ss', 'custom_db'))
+
+    # 16. Half-open meal date range includes 23:59:59 and excludes next day 00:00:00
+    def test_meal_date_range_excludes_next_day_midnight(self):
+        user = self._create_user(email='mealrange@shwi.com', verified=True)
+        m_same_day = MealLog(
+            user_id=user.id,
+            meal_name='Late Dinner',
+            calories=450.0,
+            datetime_eaten=datetime(2026, 12, 27, 23, 59, 59),
+        )
+        m_next_midnight = MealLog(
+            user_id=user.id,
+            meal_name='Next Midnight Snack',
+            calories=300.0,
+            datetime_eaten=datetime(2026, 12, 28, 0, 0, 0),
+        )
+        db.session.add_all([m_same_day, m_next_midnight])
+        db.session.commit()
+
+        nutrition = user.get_today_nutrition(date(2026, 12, 27))
+        self.assertEqual(nutrition['mealCount'], 1)
+        self.assertEqual(nutrition['calories'], 450.0)
+        self.assertEqual([m['mealName'] for m in nutrition['meals']], ['Late Dinner'])
+
+    # 17. CORS preflight allows http://localhost in DEV and rejects untrusted origins
+    def test_cors_preflight_allows_localhost_and_blocks_untrusted_origin(self):
+        dev_origins = _parse_cors_origins('http://localhost:5173', 'DEV')
+        self.assertIn('http://localhost', dev_origins)
+        self.assertIn('http://localhost:5173', dev_origins)
+
+        prod_origins = _parse_cors_origins('https://shwi.app', 'PROD')
+        self.assertEqual(prod_origins, ['https://shwi.app'])
+
+        for path in ('/api/user/profile', '/api/user/workout'):
+            r_ok = self.client.options(
+                path,
+                headers={
+                    'Origin': 'http://localhost',
+                    'Access-Control-Request-Method': 'GET',
+                    'Access-Control-Request-Headers': 'authorization, x-shwi-client-id',
+                },
+            )
+            self.assertEqual(r_ok.status_code, 200)
+            self.assertEqual(r_ok.headers.get('Access-Control-Allow-Origin'), 'http://localhost')
+
+        r_blocked = self.client.options(
+            '/api/user/profile',
+            headers={
+                'Origin': 'https://evil.example.com',
+                'Access-Control-Request-Method': 'GET',
+            },
+        )
+        self.assertIsNone(r_blocked.headers.get('Access-Control-Allow-Origin'))
+
+    # 18. Updating profile when height is None must not raise TypeError
+    def test_profile_update_with_null_height_no_crash(self):
+        user = self._create_user(email='nullheight@shwi.com')
+        headers = {'Authorization': f'Bearer {generate_jwt_token(user.id)}'}
+        res = self.client.put(
+            '/api/user/profile',
+            headers=headers,
+            json={'name': 'No Height', 'weight': 68.5},
+        )
+        self.assertEqual(res.status_code, 200)
+        payload = res.get_json()
+        self.assertEqual(payload['fullUser']['metrics']['weight'], 68.5)
+        self.assertIsNone(payload['fullUser']['metrics']['height'])
+        self.assertIsNone(payload['fullUser']['metrics']['bmi'])
+
+    # 19. Strict VARCHAR/FLOAT bounds, plan validation, and workout status invariants
+    def test_mysql_strict_bounds_reps_notes_meal_quantities_and_workout_invariants(self):
+        user = self._create_user(email='bounds@shwi.com')
+        headers = {'Authorization': f'Bearer {generate_jwt_token(user.id)}'}
+
+        res_meal = self.client.post(
+            '/api/user/meals',
+            headers=headers,
+            json={'mealName': '999999999g chicken breast', 'mealType': 'lunch'},
+        )
+        self.assertEqual(res_meal.status_code, 201)
+        meal_cal = res_meal.get_json()['log']['calories']
+        self.assertGreater(meal_cal, 0)
+        self.assertLessEqual(meal_cal, 100000)
+
+        ex = Exercise(slug='sec-bench-press', name='Bench Press', category='strength')
+        db.session.add(ex)
+        db.session.commit()
+
+        long_reps = '12-15 super slow controlled eccentric'
+        long_note = 'n' * 500
+        res_plan = self.client.post(
+            '/api/user/workout-plans',
+            headers=headers,
+            json={
+                'name': 'Bounded Plan',
+                'details': [
+                    {
+                        'dayOrder': 1,
+                        'title': 'Push',
+                        'dayType': 'WORKOUT',
+                        'exercises': [
+                            {
+                                'exerciseId': ex.id,
+                                'exerciseOrder': 1,
+                                'sets': 3,
+                                'reps': long_reps,
+                                'weightKg': 60.0,
+                                'note': long_note,
+                            }
+                        ],
+                    }
+                ],
+            },
+        )
+        self.assertEqual(res_plan.status_code, 201)
+        plan = res_plan.get_json()['plan']
+        saved_ex = plan['details'][0]['exercises'][0]
+        self.assertLessEqual(len(saved_ex['reps']), 20)
+        self.assertLessEqual(len(saved_ex.get('note') or ''), 200)
+
+        res_bad_plan = self.client.put(
+            f"/api/user/workout-plans/{plan['id']}",
+            headers=headers,
+            json={'name': '', 'details': []},
+        )
+        self.assertEqual(res_bad_plan.status_code, 400)
+
+        res_log = self.client.put(
+            '/api/user/workout/by-date/2026-12-20',
+            headers=headers,
+            json={
+                'status': 'PLANNED',
+                'workoutName': 'Planned Session',
+                'durationMinutes': 45,
+                'details': [
+                    {'exerciseId': ex.id, 'exerciseOrder': 1, 'sets': 3, 'reps': '10', 'weightKg': 50.0}
+                ],
+            },
+        )
+        self.assertEqual(res_log.status_code, 200)
+        log_id = res_log.get_json()['log']['id']
+
+        res_rest = self.client.put(
+            f'/api/user/workout/{log_id}',
+            headers=headers,
+            json={'status': 'REST', 'durationMinutes': 30},
+        )
+        self.assertEqual(res_rest.status_code, 200)
+        rest_log = res_rest.get_json()['log']
+        self.assertEqual(rest_log['status'], 'REST')
+        self.assertEqual(rest_log['durationMinutes'], 0)
+        self.assertEqual(rest_log['details'], [])
+
+        res_bad_comp = self.client.put(
+            f'/api/user/workout/{log_id}',
+            headers=headers,
+            json={'status': 'COMPLETED', 'durationMinutes': 0},
+        )
+        self.assertEqual(res_bad_comp.status_code, 400)
+
+    # 20. Heuristic food matcher uses whole-token single words and substring multi-word phrases
+    def test_heuristic_food_estimate_whole_word_matching(self):
+        choco = _heuristic_estimate('chocolate')
+        self.assertNotIn(choco['calories'], (160.0, 210.0, 340.0))
+
+        fish = _heuristic_estimate('ca hoi')
+        self.assertEqual(fish['calories'], 160.0)
+
+        boba = _heuristic_estimate('tra sua tran chau')
+        self.assertEqual(boba['calories'], 340.0)
+
+    # 21. BodyConditionLog.to_dict includes id, allows height clear, and SSE signals resyncRequired
+    def test_body_condition_to_dict_includes_id_and_sse_resync_required(self):
+        user = self._create_user(email='sseresync@shwi.com')
+        headers = {'Authorization': f'Bearer {generate_jwt_token(user.id)}'}
+
+        res_body = self.client.post(
+            '/api/user/body-condition',
+            headers=headers,
+            json={'weight': 71.5, 'height': 175.0},
+        )
+        self.assertEqual(res_body.status_code, 200)
+        bc = res_body.get_json()['bodyCondition']
+        self.assertIsInstance(bc.get('id'), int)
+
+        res_clear = self.client.post(
+            '/api/user/body-condition',
+            headers=headers,
+            json={'weight': 71.0, 'height': ''},
+        )
+        self.assertEqual(res_clear.status_code, 200)
+        cleared_bc = res_clear.get_json()['bodyCondition']
+        self.assertIsNone(cleared_bc['height'])
+        self.assertIsNone(cleared_bc['bmi'])
+
+        reset_realtime_broker()
+        res_sse = self.client.get('/api/user/events?since=9999&once=1', headers=headers)
+        self.assertEqual(res_sse.status_code, 200)
+        connected_data = None
+        for block in res_sse.get_data(as_text=True).replace('\r\n', '\n').split('\n\n'):
+            if 'event: connected' in block:
+                for line in block.split('\n'):
+                    if line.startswith('data:'):
+                        connected_data = json.loads(line.split(':', 1)[1].strip())
+                        break
+        self.assertIsNotNone(connected_data)
+        self.assertTrue(connected_data['resyncRequired'])
+        self.assertEqual(connected_data['seq'], 0)
 
 
 if __name__ == '__main__':

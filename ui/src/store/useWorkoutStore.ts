@@ -842,11 +842,10 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => {
 
         markDayCompleteIdealOptimistic: (dayOfWeek, weekOffset, routineId, messages) => {
             const myVersion = syncVersion;
-            completedMutationEpoch += 1;
-            bumpUserMutationEpoch();
-            const epochAtCall = completedMutationEpoch;
+            let epochAtCall = completedMutationEpoch + 1;
 
             const snapshotCompleted = get().completedWorkouts;
+            const snapshotCompletedTotal = get().completedWorkoutsTotal;
             const snapshotAuthUser = useAuthStore.getState().user;
             const tempLogId = -(Date.now() * 1000 + Math.floor(Math.random() * 1000));
 
@@ -873,7 +872,10 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => {
                     },
                     onRollback: (err) => {
                         if (myVersion !== syncVersion) return;
-                        setAndPersist({ completedWorkouts: snapshotCompleted });
+                        setAndPersist({
+                            completedWorkouts: snapshotCompleted,
+                            completedWorkoutsTotal: snapshotCompletedTotal
+                        });
                         if (snapshotAuthUser) {
                             useAuthStore.getState().updateUser(snapshotAuthUser);
                         }
@@ -883,6 +885,10 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => {
             );
 
             if (!result.synced || !result.targetDate) return;
+
+            completedMutationEpoch += 1;
+            bumpUserMutationEpoch();
+            epochAtCall = completedMutationEpoch;
 
             const optimisticLog = buildOptimisticWorkoutLog({
                 tempLogId,
@@ -934,6 +940,7 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => {
             const epochAtCall = completedMutationEpoch;
 
             const snapshotCompleted = get().completedWorkouts;
+            const snapshotCompletedTotal = get().completedWorkoutsTotal;
             const snapshotAuthUser = useAuthStore.getState().user;
             const tempLogId = -(Date.now() * 1000 + Math.floor(Math.random() * 1000));
             const targetDate = params.workoutDate || getTodayIso();
@@ -957,7 +964,10 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => {
                 },
                 onRollback: (err) => {
                     if (myVersion !== syncVersion) return;
-                    setAndPersist({ completedWorkouts: snapshotCompleted });
+                    setAndPersist({
+                        completedWorkouts: snapshotCompleted,
+                        completedWorkoutsTotal: snapshotCompletedTotal
+                    });
                     if (snapshotAuthUser) {
                         useAuthStore.getState().updateUser(snapshotAuthUser);
                     }

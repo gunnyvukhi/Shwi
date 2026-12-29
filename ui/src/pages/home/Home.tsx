@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
@@ -24,6 +24,43 @@ import { useHomeReveal } from './useHomeReveal';
 import './Home.css';
 
 type DemoExerciseId = 'bench' | 'squat';
+type HomeSectionId = 'training' | 'nutrition' | 'tracking';
+
+const HOME_SECTION_IDS: readonly HomeSectionId[] = ['training', 'nutrition', 'tracking'];
+
+function getDocumentOffsetTop(element: HTMLElement): number {
+  let top = 0;
+  let current: HTMLElement | null = element;
+  while (current) {
+    top += current.offsetTop;
+    current = current.offsetParent as HTMLElement | null;
+  }
+  return top;
+}
+
+function revealElementTree(element: HTMLElement | null): void {
+  if (!element) return;
+  if (
+    element.hasAttribute('data-reveal') &&
+    element.dataset.revealState !== 'visible' &&
+    element.dataset.revealState !== 'settled'
+  ) {
+    element.dataset.revealState = 'settled';
+  }
+  element.querySelectorAll<HTMLElement>('[data-reveal]').forEach((child) => {
+    if (child.dataset.revealState !== 'visible' && child.dataset.revealState !== 'settled') {
+      child.dataset.revealState = 'settled';
+    }
+  });
+}
+
+function prefersReducedMotionEnabled(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
 
 interface DemoSetItem {
   weight: number;
@@ -62,6 +99,10 @@ const WEIGHT_POINTS = [
  */
 export default function Home() {
   const pageRef = useRef<HTMLDivElement>(null);
+  const menuToggleRef = useRef<HTMLButtonElement>(null);
+  const highlightTimerRef = useRef<number | null>(null);
+  const manualNavLockUntilRef = useRef<number>(0);
+  const wasMobileMenuOpenRef = useRef<boolean>(false);
   const navigate = useNavigate();
   const { t } = useLanguage();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
@@ -69,6 +110,8 @@ export default function Home() {
   const handleToggleTheme = useThemeStore((state) => state.toggleTheme);
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [activeSection, setActiveSection] = useState<HomeSectionId | null>(null);
+  const [highlightedSection, setHighlightedSection] = useState<HomeSectionId | null>(null);
   const [activeExercise, setActiveExercise] = useState<DemoExerciseId>('bench');
   const [completedByExercise, setCompletedByExercise] = useState<Record<DemoExerciseId, boolean[]>>({
     bench: [true, true, true, false],
@@ -78,28 +121,174 @@ export default function Home() {
   useHomeReveal(pageRef);
 
   useEffect(() => {
-    if (!mobileMenuOpen) return undefined;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setMobileMenuOpen(false);
+    return () => {
+      if (highlightTimerRef.current !== null) {
+        window.clearTimeout(highlightTimerRef.current);
       }
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-    };
+  }, []);
+
+  useEffect(() => {
+    if (mobileMenuOpen) {
+      wasMobileMenuOpenRef.current = true;
+      const previousOverflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+
+      const handleKeyDown = (event: KeyboardEvent) => {
+        if (event.key === 'Escape') {
+          setMobileMenuOpen(false);
+        }
+      };
+
+      const mediaQuery =
+        typeof window.matchMedia === 'function'
+          ? window.matchMedia('(min-width: 1024px)')
+          : null;
+      const handleBreakpointChange = (event: MediaQueryListEvent) => {
+        if (event.matches) {
+          setMobileMenuOpen(false);
+        }
+      };
+
+      window.addEventListener('keydown', handleKeyDown);
+      mediaQuery?.addEventListener('change', handleBreakpointChange);
+
+      return () => {
+        document.body.style.overflow = previousOverflow;
+        window.removeEventListener('keydown', handleKeyDown);
+        mediaQuery?.removeEventListener('change', handleBreakpointChange);
+      };
+    }
+
+    if (wasMobileMenuOpenRef.current) {
+      wasMobileMenuOpenRef.current = false;
+      menuToggleRef.current?.focus({ preventScroll: true });
+    }
+    return undefined;
   }, [mobileMenuOpen]);
 
-  const scrollToSection = (sectionId: string) => {
+  useEffect(() => {
+    let rafId = 0;
+
+    const updateActiveSection = () => {
+      rafId = 0;
+      if (Date.now() < manualNavLockUntilRef.current) return;
+
+      const navHeight = pageRef.current?.querySelector<HTMLElement>('.home-nav')?.offsetHeight ?? 64;
+      const probeY = window.scrollY + navHeight + 80;
+
+      const trainingEl = document.getElementById('training');
+      const fuelEl = document.getElementById('fuel-recovery');
+      const trackingEl = document.getElementById('tracking');
+
+      const trainingTop = trainingEl ? getDocumentOffsetTop(trainingEl) : Infinity;
+      const fuelTop = fuelEl ? getDocumentOffsetTop(fuelEl) : Infinity;
+      const trackingTop = trackingEl ? getDocumentOffsetTop(trackingEl) : Infinity;
+
+      if (probeY < trainingTop) {
+        setActiveSection(null);
+        return;
+      }
+
+      if (probeY < fuelTop) {
+        setActiveSection('training');
+        return;
+      }
+
+      if (window.innerWidth < 1024) {
+        setActiveSection(probeY >= trackingTop ? 'tracking' : 'nutrition');
+        return;
+      }
+
+      setActiveSection((prev) => (prev === 'tracking' ? 'tracking' : 'nutrition'));
+    };
+
+    const handleScroll = () => {
+      if (rafId !== 0) return;
+      rafId = window.requestAnimationFrame(updateActiveSection);
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+      }
+    };
+  }, []);
+
+  const scrollToSection = useCallback((sectionId: HomeSectionId) => {
     setMobileMenuOpen(false);
-    const el = document.getElementById(sectionId);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth' });
+    setActiveSection(sectionId);
+    manualNavLockUntilRef.current = Date.now() + 900;
+
+    if (highlightTimerRef.current !== null) {
+      window.clearTimeout(highlightTimerRef.current);
+      highlightTimerRef.current = null;
     }
-  };
+    setHighlightedSection(sectionId);
+    highlightTimerRef.current = window.setTimeout(() => {
+      setHighlightedSection(null);
+      highlightTimerRef.current = null;
+    }, 1500);
+
+    const targetEl = document.getElementById(sectionId);
+    if (!targetEl) return;
+
+    const isDesktopDualRow =
+      window.innerWidth >= 1024 && (sectionId === 'nutrition' || sectionId === 'tracking');
+    const scrollAnchorEl = isDesktopDualRow
+      ? (document.getElementById('fuel-recovery') ?? targetEl)
+      : targetEl;
+
+    revealElementTree(scrollAnchorEl);
+    revealElementTree(targetEl);
+
+    const navHeight = pageRef.current?.querySelector<HTMLElement>('.home-nav')?.offsetHeight ?? 64;
+    const headerOffset = navHeight + 20;
+    const targetTop = Math.max(0, Math.round(getDocumentOffsetTop(scrollAnchorEl) - headerOffset));
+
+    window.scrollTo({
+      top: targetTop,
+      behavior: prefersReducedMotionEnabled() ? 'auto' : 'smooth',
+    });
+
+    if (window.location.hash !== `#${sectionId}`) {
+      window.history.replaceState(null, '', `#${sectionId}`);
+    }
+  }, []);
+
+  useEffect(() => {
+    const rawHash = window.location.hash.replace(/^#/, '') as HomeSectionId;
+    if (!HOME_SECTION_IDS.includes(rawHash)) return undefined;
+
+    const rafId = window.requestAnimationFrame(() => {
+      scrollToSection(rawHash);
+    });
+    return () => {
+      window.cancelAnimationFrame(rafId);
+    };
+  }, [scrollToSection]);
 
   const scrollToTop = () => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setMobileMenuOpen(false);
+    setActiveSection(null);
+    setHighlightedSection(null);
+    manualNavLockUntilRef.current = Date.now() + 700;
+
+    if (highlightTimerRef.current !== null) {
+      window.clearTimeout(highlightTimerRef.current);
+      highlightTimerRef.current = null;
+    }
+
+    if (window.location.hash) {
+      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+    }
+
+    window.scrollTo({
+      top: 0,
+      behavior: prefersReducedMotionEnabled() ? 'auto' : 'smooth',
+    });
   };
 
   const handlePrimaryAction = () => {
@@ -170,6 +359,11 @@ export default function Home() {
   ];
 
   const weightPolyline = WEIGHT_POINTS.map((p) => `${p.x},${p.y}`).join(' ');
+  const navSections: Array<{ id: HomeSectionId; label: string }> = [
+    { id: 'training', label: t('home.navTraining') },
+    { id: 'nutrition', label: t('home.navNutrition') },
+    { id: 'tracking', label: t('home.navMetrics') },
+  ];
 
   return (
     <div
@@ -180,39 +374,25 @@ export default function Home() {
       {/* Thanh điều hướng cố định */}
       <header className="home-nav">
         <div className="home-nav-container">
-          <ShwiIcon size={20} onClick={scrollToTop} />
+          <div className="home-nav-brand">
+            <ShwiIcon size={20} onClick={scrollToTop} />
+          </div>
 
           <nav className="home-nav-links" aria-label="Primary">
-            <a
-              href="#training"
-              className="home-nav-link"
-              onClick={(e) => {
-                e.preventDefault();
-                scrollToSection('training');
-              }}
-            >
-              {t('home.navTraining')}
-            </a>
-            <a
-              href="#nutrition"
-              className="home-nav-link"
-              onClick={(e) => {
-                e.preventDefault();
-                scrollToSection('nutrition');
-              }}
-            >
-              {t('home.navNutrition')}
-            </a>
-            <a
-              href="#tracking"
-              className="home-nav-link"
-              onClick={(e) => {
-                e.preventDefault();
-                scrollToSection('tracking');
-              }}
-            >
-              {t('home.navMetrics')}
-            </a>
+            {navSections.map((item) => (
+              <a
+                key={item.id}
+                href={`#${item.id}`}
+                className={`home-nav-link ${activeSection === item.id ? 'is-active' : ''}`}
+                aria-current={activeSection === item.id ? 'location' : undefined}
+                onClick={(e) => {
+                  e.preventDefault();
+                  scrollToSection(item.id);
+                }}
+              >
+                {item.label}
+              </a>
+            ))}
           </nav>
 
           <div className="home-nav-actions">
@@ -254,6 +434,7 @@ export default function Home() {
               {isDarkTheme ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
             </button>
             <button
+              ref={menuToggleRef}
               type="button"
               className="home-icon-btn"
               onClick={() => setMobileMenuOpen((open) => !open)}
@@ -265,59 +446,43 @@ export default function Home() {
             </button>
           </div>
         </div>
-
-        {mobileMenuOpen && (
-          <nav id="home-mobile-nav" className="home-mobile-drawer" aria-label="Mobile Navigation">
-            <a
-              href="#training"
-              className="home-mobile-link"
-              onClick={(e) => {
-                e.preventDefault();
-                scrollToSection('training');
-              }}
-            >
-              {t('home.navTraining')}
-            </a>
-            <a
-              href="#nutrition"
-              className="home-mobile-link"
-              onClick={(e) => {
-                e.preventDefault();
-                scrollToSection('nutrition');
-              }}
-            >
-              {t('home.navNutrition')}
-            </a>
-            <a
-              href="#tracking"
-              className="home-mobile-link"
-              onClick={(e) => {
-                e.preventDefault();
-                scrollToSection('tracking');
-              }}
-            >
-              {t('home.navMetrics')}
-            </a>
-            <div className="home-mobile-actions">
-              <button type="button" className="home-cta-primary" onClick={handlePrimaryAction}>
-                {isAuthenticated ? t('home.dashboardBtn') : t('home.signUpBtn')}
-              </button>
-              {!isAuthenticated && (
-                <button
-                  type="button"
-                  className="home-cta-secondary"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    navigate(PATHS.LOGIN);
-                  }}
-                >
-                  {t('home.loginBtn')}
-                </button>
-              )}
-            </div>
-          </nav>
-        )}
       </header>
+
+      {mobileMenuOpen && (
+        <nav id="home-mobile-nav" className="home-mobile-drawer" aria-label="Mobile Navigation">
+          {navSections.map((item) => (
+            <a
+              key={item.id}
+              href={`#${item.id}`}
+              className={`home-mobile-link ${activeSection === item.id ? 'is-active' : ''}`}
+              aria-current={activeSection === item.id ? 'location' : undefined}
+              onClick={(e) => {
+                e.preventDefault();
+                scrollToSection(item.id);
+              }}
+            >
+              {item.label}
+            </a>
+          ))}
+          <div className="home-mobile-actions">
+            <button type="button" className="home-cta-primary" onClick={handlePrimaryAction}>
+              {isAuthenticated ? t('home.dashboardBtn') : t('home.signUpBtn')}
+            </button>
+            {!isAuthenticated && (
+              <button
+                type="button"
+                className="home-cta-secondary"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  navigate(PATHS.LOGIN);
+                }}
+              >
+                {t('home.loginBtn')}
+              </button>
+            )}
+          </div>
+        </nav>
+      )}
 
       <main className="home-main">
         {/* Phần 1: Ô Hero bo tròn nổi nhẹ co giãn theo màn hình kèm dock kính mờ */}
@@ -423,7 +588,10 @@ export default function Home() {
 
             <div className="home-bento-training">
               {/* Cột trái (7 cột): Bảng ghi buổi tập tương tác + phân tích set & 1RM */}
-              <div className="home-session-sheet" data-reveal="card">
+              <div
+                className={`home-session-sheet ${highlightedSection === 'training' ? 'is-anchor-highlighted' : ''}`}
+                data-reveal="card"
+              >
                 <div className="home-sheet-top">
                   <div className="home-sheet-meta">
                     <span className="home-sheet-tag">{t('home.sheetTag')}</span>
@@ -581,7 +749,7 @@ export default function Home() {
         </section>
 
         {/* Phần 3: Trình diễn song hành Dinh dưỡng & Phục hồi */}
-        <section className="home-dual-section">
+        <section id="fuel-recovery" className="home-dual-section home-anchor-target">
           <div className="home-shell">
             <div className="home-section-intro" data-reveal="fade-up">
               <span className="home-section-eyebrow">{t('home.fuelSectionEyebrow')}</span>
@@ -590,7 +758,11 @@ export default function Home() {
 
             <div className="home-dual-grid">
               {/* Khối Dinh dưỡng hằng ngày */}
-              <div id="nutrition" className="home-artifact home-anchor-target" data-reveal="card">
+              <div
+                id="nutrition"
+                className={`home-artifact home-anchor-target ${highlightedSection === 'nutrition' ? 'is-anchor-highlighted' : ''}`}
+                data-reveal="card"
+              >
                 <div className="home-pillar-meta">
                   <span className="home-pillar-num">{t('home.pillar2Code')}</span>
                   <span className="home-pillar-eyebrow">{t('home.pillar2Eyebrow')}</span>
@@ -659,7 +831,12 @@ export default function Home() {
               </div>
 
               {/* Khối Phục hồi & Thể trạng kèm banner ảnh kiến trúc buổi sáng */}
-              <div id="tracking" className="home-recovery-card home-anchor-target" data-reveal="media" data-reveal-delay="1">
+              <div
+                id="tracking"
+                className={`home-recovery-card home-anchor-target ${highlightedSection === 'tracking' ? 'is-anchor-highlighted' : ''}`}
+                data-reveal="media"
+                data-reveal-delay="1"
+              >
                 <div className="home-recovery-banner">
                   <img
                     src={recoveryImg}

@@ -788,9 +788,10 @@ const NewPlanModalContent: React.FC<NewPlanModalContentProps> = ({
                                                     <button
                                                         type="button"
                                                         className="btn-close-picker"
+                                                        aria-label={t('common.cancel')}
                                                         onClick={() => setShowAddEx(false)}
                                                     >
-                                                        <X size={14} />
+                                                        <X size={14} aria-hidden="true" />
                                                     </button>
                                                 </div>
 
@@ -810,21 +811,22 @@ const NewPlanModalContent: React.FC<NewPlanModalContentProps> = ({
                                                         <ExercisePickerSkeleton />
                                                     ) : (
                                                         filteredExercises.map((libEx) => (
-                                                            <div
+                                                            <button
                                                                 key={libEx.dbId ?? libEx.id}
+                                                                type="button"
                                                                 className="lib-ex-row"
                                                                 onClick={() => handleAddExercise(libEx)}
                                                             >
-                                                                <div className="lib-ex-info">
+                                                                <span className="lib-ex-info">
                                                                     <span className="lib-ex-name">
                                                                         {language === 'vi' ? libEx.nameVi : libEx.name}
                                                                     </span>
                                                                     <span className="lib-ex-muscle">
                                                                         {t(`muscles.${libEx.targetMuscle}`) || libEx.targetMuscle} • {libEx.category}
                                                                     </span>
-                                                                </div>
-                                                                <Plus size={16} className="text-primary" />
-                                                            </div>
+                                                                </span>
+                                                                <Plus size={16} className="text-primary" aria-hidden="true" />
+                                                            </button>
                                                         ))
                                                     )}
                                                 </div>
